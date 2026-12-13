@@ -28,6 +28,11 @@ All fifteen are in. **A missing file would not be a broken layout** anyway:
 `<photo-slot>` renders a dashed placeholder captioned with the path it wants,
 at the correct size, so a replacement can land whenever.
 
+**They load lazily** (`lazy` on each `<photo-slot>`): the browser fetches a
+thumbnail only as the logs section nears the screen, so the first visit
+doesn't spend ~520KB on images far below the fold. Keep `lazy` on new
+thumbnails — and never put it on a logo (see `js/photo-slot.js`).
+
 ## How these were normalised
 
 The supplied files ranged from 200×200 to 2777×1857, aspect ratios from 0.92

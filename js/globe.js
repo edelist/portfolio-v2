@@ -3,8 +3,8 @@
  *
  * Owns everything about the globe: geometry, projection, land data,
  * flight route, drag/inertia, hover lighting, click-to-focus zoom,
- * and per-frame drawing. The page (index.html) forwards pointer events,
- * calls frame(), and listens to onFocusChange for the chapter HUD.
+ * and per-frame drawing. The page controller (js/page.js) forwards pointer
+ * events, calls frame(), and listens to onFocusChange for the chapter HUD.
  *
  * Usage:
  *   const globe = new GlobeRenderer(canvasEl);
@@ -24,9 +24,9 @@
  * [x, y, z] unit vectors; rot() applies the current yaw/tilt and
  * anything with z > 0 faces the viewer and gets drawn.
  *
- * Land data: Natural Earth coastlines (public domain) fetched at runtime
- * from the version-pinned world-atlas CDN. If the fetch fails the globe
- * still renders (graticule + route only).
+ * Land data: Natural Earth coastlines (public domain), as packaged by
+ * world-atlas 2.0.2, served from assets/land-110m.json (index.html preloads
+ * it). If the fetch fails the globe still renders (graticule + route only).
  */
 
 const D2R = Math.PI / 180;
@@ -167,7 +167,7 @@ export class GlobeRenderer {
 
   /** Fetch Natural Earth land (TopoJSON) and pre-project every coastline arc. */
   loadLand() {
-    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json')
+    fetch(new URL('../assets/land-110m.json', import.meta.url))
       .then(r => r.json())
       .then(topo => {
         const [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
@@ -224,7 +224,10 @@ export class GlobeRenderer {
     this.px = x - r.left; this.py = y - r.top;
     this.dragging = true; this.moved = 0; this.lastX = x; this.lastY = y;
   }
-  endDrag() { this.dragging = false; }
+  // The press is over: forget its distance too. pointerup on the canvas reads
+  // `moved` as "was that a click?", so a stale 0 from an earlier click would
+  // turn a press that began elsewhere and ended over a pin into a focus.
+  endDrag() { this.dragging = false; this.moved = 99; }
   /** Global pointermove — tracks hover always, rotates while dragging. */
   pointerMove(x, y) {
     const r = this.cv.getBoundingClientRect();

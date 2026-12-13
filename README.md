@@ -10,11 +10,13 @@ crossfades and catches a passing light, custom cursor. Light and dark.
 site.webmanifest      PWA manifest (name, icons, theme colours)
 robots.txt            crawl policy + sitemap pointer
 sitemap.xml           one URL; update if the site ever gets more pages
-index.html            page markup + the page controller:
-                      theme tokens · custom cursor · Munich clock · scroll
-                      system (route draw pinned to mid-viewport + sideways
-                      card reveal) · smooth in-page navigation · wiring for
-                      globe, mosaic & terminal · focus HUD
+index.html            the page: plain HTML, the stylesheet (theme tokens,
+                      fonts, icons), and a small inline script after the hero
+                      that sets the clock and fits the hero before first paint
+js/page.js            the page controller: custom cursor · Munich clock ·
+                      scroll system (route draw pinned to mid-viewport +
+                      sideways card reveal) · smooth in-page navigation ·
+                      wiring for globe, mosaic & terminal · focus HUD
 js/theme.js           light/dark switch — runs in <head>, before first paint
 js/photos.js          THE PHOTO LIST. The one file you edit to change the
                       hero mosaic pool
@@ -25,7 +27,7 @@ js/globe.js           the hero globe: projection math, coastlines, flight
                       route, drag/inertia, hover lighting, click-to-focus
 js/terminal.js        terminal command table + the ./story · cd story
                       navigation targets — add commands here
-js/support.js         rendering runtime — do not edit
+tools/photos.py       prepares a photo for the hero wall (see assets/photos)
 assets/photos/        your photos (see the README in there)
 assets/logos/         company / school marks (see the README in there)
 assets/thumbs/        log-card thumbnails (see the README in there)
@@ -33,9 +35,9 @@ assets/favicon.svg    THE mark — shell prompt on an accent tile; edit this one
 assets/favicon.ico    …and re-export the rasters to match (favicon-16/-32,
 assets/og.png         apple-touch-icon, icon-192/-512). og.png is the 1200×630
                       social card.
-assets/font-awesome/  icons (socials, resume download, scroll hints)
-js/image-slot.js      UNUSED — the old drag-and-drop authoring component.
-                      Nothing loads it any more; safe to delete
+assets/fonts/         Space Grotesk, JetBrains Mono and the Font Awesome icon
+                      font, with their licences (see the README in there)
+assets/land-110m.json the globe's coastlines (Natural Earth via world-atlas)
 ```
 
 ## Photos — how they work now
@@ -44,20 +46,13 @@ js/image-slot.js      UNUSED — the old drag-and-drop authoring component.
 for you or for a visitor: no file input, no drop target, no click handler on
 any image. Nothing a visitor does can change what anyone sees.
 
-(The previous `<image-slot>` component accepted a drag-and-drop, which was an
-authoring convenience that only worked inside the preview runtime. On a
-deployed site it would have let a visitor swap an image **in their own
-browser tab only** — nothing shared, nothing saved, gone on reload — but it
-also showed them a "browse files" affordance, which is not what you want on a
-portfolio. It's gone.)
-
 Three places take images:
 
 | what | where the filename lives |
 | ---- | ------------------------ |
 | hero mosaic | the `mosaic` list in `js/photos.js` |
 | city flags         | `assets/flags/` — see the README there              |
-| company logos | `src` on the six `<photo-slot class="jos-logo">`s in card headers |
+| company logos | `src` on the `<photo-slot>` inside each `.jos-logo` |
 | log thumbnails | `src` on the `<photo-slot>` inside each `.jos-log-shot` |
 
 Drop the files into `assets/photos/` and `assets/logos/` — those folders have
@@ -122,7 +117,7 @@ and the cursor light both read it fresh.
 Two layouts, one breakpoint at **1100px**.
 
 **Above 1100px** the flight path keeps its designed geometry — cards
-absolutely positioned in a 1200×1860 stage sharing coordinates with the SVG
+absolutely positioned in a 1200×2130 stage sharing coordinates with the SVG
 route. Between 1100 and 1260 the stage is scaled down *whole* by
 `layoutStage()` rather than reflowed, so the composition survives; the route
 draw divides by that scale when it maps viewport-y onto the path.
@@ -133,11 +128,14 @@ the left carries the path idea, and every block is re-sorted newest→oldest
 via `[data-m]` (DOM order is oldest-first, which is right for the drawn route
 and wrong for a column). Adding a stop means giving it a `data-m` too.
 
-The hero fits any viewport at any zoom: `layoutHero()` measures what the
+The hero fits any viewport at any zoom: `jackFitHero()` measures what the
 non-globe parts of the column actually come to and gives the globe the rest,
-so the shell's bottom border always clears the fold. It re-runs on resize and
-once webfonts land. `globe.setSize()` scales radius, type and label offsets
-together, so the globe is one shape at any width.
+so the shell's bottom border always clears the fold. It lives in the small
+inline script right after the hero in `index.html`, so it sizes the globe's
+canvas before first paint — nothing jumps when `js/globe.js` arrives — and
+`js/page.js` runs it again on resize and once webfonts land.
+`globe.setSize()` scales radius, type and label offsets together, so the
+globe is one shape at any width.
 
 That makes the hero's padding, gaps and shell chrome a *budget the globe is
 competing with* — which is why they're vh-relative clamps rather than fixed
@@ -256,7 +254,7 @@ inline. They carry the same affordances as a full stop, which is deliberate:
 | carried over | why |
 | --- | --- |
 | `data-hot` | the custom cursor ring locks on, same as a card |
-| hover border lift | via `style-hover`, same accent and `.25s` transition |
+| hover border lift | the `hv-edge` class, same accent and `.25s` transition |
 | `.jos-card` | gives the light-mode shadow **and** `.jos-card:hover .jos-logo`, so a leaf's logo colourizes like a card's |
 
 Deliberately *not* carried over: the traffic-light dots and an `#id` anchor,
@@ -328,9 +326,9 @@ Five things worth knowing:
   mosaic's light front across the shot once on hover-*in*; a transition would
   sweep back out again on hover-out, which reads as a glitch. The
   reduced-motion block at the foot of the sheet already neutralises it.
-- **These cards hover in CSS, not via `style-hover`.** Three things move on
-  one hover (border, thumbnail, sweep) and two need a pseudo-element, so
-  splitting it across both mechanisms would be worse than picking one.
+- **These cards hover with their own rules, not an `hv-*` class.** Three
+  things move on one hover (border, thumbnail, sweep) and two need a
+  pseudo-element, which a one-property hover class can't carry.
 
 A missing thumbnail renders `<photo-slot>`'s dashed placeholder at the right
 size, captioned with the path it wants — the section ships before the images
@@ -416,51 +414,45 @@ actually withhold the content:
 - **A host with built-in protection** — Netlify and Vercel both offer
   password-protected sites on paid plans, enforced server-side.
 
-## The site does not depend on a CDN
+## How the page loads
 
-`js/support.js` renders the whole page and throws if React is missing, so
-anything that stops React loading gives a **blank page, not a degraded one**.
-It ships pointing at unpkg.com; a CDN outage, a corporate network that blocks
-public CDNs, or a region that cannot reach unpkg would all have taken the site
-down. That is the wrong failure mode for the one link you hand to a recruiter.
+The page is plain HTML: what the server sends is what renders. Nothing third
+party is on the critical path either — the fonts, the icon font and the
+globe's coastlines are files in this repo, so the site works on a network
+that blocks public CDNs and sends visitors' addresses to no one else.
 
-React and ReactDOM are therefore served from `js/vendor/` (144KB). The wiring
-is a `window.__resources` map in the real `<head>`, above the runtime script.
-That is the runtime's **own** override hook — `cdnScriptFor()` consults it
-before falling back to the CDN — so `js/support.js` stays untouched, which
-matters because it is generated and marked do-not-edit.
+In load order:
 
-The vendored files are the byte-identical unpkg builds; each was checked
-against the SRI hash `support.js` pins before being committed:
+1. `<head>`: `js/theme.js` (blocking, tiny — the theme must be set before
+   first paint), `modulepreload` for `js/page.js` and the two modules it
+   imports, a `preload` for the coastline data, then the whole stylesheet
+   inline: `@font-face` rules, the eight Font Awesome rules, theme tokens and
+   page styles. No external stylesheet holds up first paint.
+2. `photos.js`, `photo-slot.js`, `mosaic.js` are `defer`, so they run after
+   parsing and never delay first paint. Until `mosaic.js` runs the wall is
+   empty; its tiles start in the dimmed resting state, so nothing flashes.
+3. A small inline script right after the hero sets the Munich clock and fits
+   the hero (`jackFitHero()`), so the first frame already has the globe's
+   space reserved and the right time.
+4. `js/page.js` (a module, at the end of `<body>`) runs the page. It imports
+   `js/terminal.js` statically, so the shell answers the first command typed;
+   `js/globe.js` it imports on its own and fits on arrival.
 
-```
-openssl dgst -sha384 -binary js/vendor/react.production.min.js | openssl base64 -A
-```
-
-**If the pinned React version in `support.js` ever changes**, the map keys no
-longer match, the runtime silently goes back to unpkg, and you lose this
-protection without any visible symptom. Re-download to match and update both
-the URLs and the files together.
-
-Babel is deliberately *not* vendored: ~3MB, and only fetched for jsx
-`x-import`s, which this page has none of. It still points at unpkg, unused.
-
-Google Fonts is still a third-party request. It cannot carry SRI (the CSS it
-returns varies by user agent), and a failure there costs a webfont, not the
-page, so it is left alone.
+Two things keep the transfer small: the hero photos are prepared by
+`tools/photos.py` (3.1 MB for the 25, from 12.9 MB of camera originals — see
+`assets/photos/README.md`), and the project thumbnails load only as the logs
+section nears the screen. The card logos are the largest remaining item
+(575 KB gzipped); `assets/logos/README.md` says why they are left as they are.
 
 ## Metadata, favicon & social cards
 
 Title, description, canonical, theme-colour, icons, Open Graph, Twitter card
-and a `Person` JSON-LD block all sit in the **real `<head>`** — deliberately
-not in `<helmet>`.
+and a `Person` JSON-LD block are all plain markup in `<head>`.
 
-**This is the load-bearing part.** `<helmet>` is injected by the runtime after
-the page boots, and nothing that consumes these tags gets that far: iMessage,
-Slack, Discord, X and LinkedIn fetch the raw HTML and never run JavaScript. An
-`og:image` inside `<helmet>` is an unfurl that silently doesn't happen. Same
-class of reason `js/theme.js` sits up there. Verified with `curl` — all 18
-og/twitter tags and 4 icon links are in the raw response.
+**Keep it that way.** iMessage, Slack, Discord, X and LinkedIn fetch the raw
+HTML and never run JavaScript, so a tag added by script is an unfurl that
+silently doesn't happen. Check with `curl` — all 18 og/twitter tags and 4 icon
+links must be in the raw response.
 
 ### The URL is the one thing to keep in step
 
@@ -530,10 +522,9 @@ To reskin, edit those two token blocks and nothing else.
   head (canonical, og:url, og:image, twitter:image, JSON-LD), in `sitemap.xml`
   and in `robots.txt`. If a custom domain lands, all three files change
   together — and `og:image` has to stay absolute or the card stops unfurling.
-- **Instagram handle is inconsistent** — the hero socials link
-  `instagram.com/jack_edelist`; the contact section and the JSON-LD `sameAs`
-  link `instagram.com/_edelist`. One of the two is wrong; pick one and make
-  all three agree.
+- **Instagram handle** — `instagram.com/_edelist` in three places: the hero
+  socials, the contact section and the JSON-LD `sameAs`. Change all three
+  together.
 - **Resume link** — 2 places in `index.html` (status bar + contact section).
   Use Drive's **direct-download** form, `uc?export=download&id=FILE_ID`, not
   the `/view?usp=sharing` URL Drive hands you — that one opens its preview
@@ -541,10 +532,6 @@ To reskin, edit those two token blocks and nothing else.
   links carry no `target="_blank"` on purpose: a download navigation would
   leave an empty tab behind. (An `<a download>` attribute can't help — it is
   ignored cross-origin.)
-- **Dodgeball CTA** — search `YOUR_DODGEBALL_LINK` in `index.html`. That log
-  card had no destination when it was built; the button is wired and waiting
-  on a URL. If one never exists, drop that card's `.jos-log-foot` — the
-  layout doesn't need it, it just loses the bottom bar.
 - **Log card order** — newest-first by DOM order, so changing a date may mean
   moving the block. Every CTA is a live link; nothing is a placeholder.
 - **Log thumbnails** — all fifteen are in. `unix-shell.jpg` is the weak one:
@@ -557,10 +544,11 @@ To reskin, edit those two token blocks and nothing else.
 - **Cities / route / focus blurbs** — `CITIES` and `ROUTE` at the top of
   `js/globe.js` (`desc`/`href` feed the click-to-focus HUD).
 - **Adding a timeline stop** — see the comment above the `#story` section
-  in `index.html` (path, node circle, card, one `[x,y]` entry — and a
-  `data-m` so the mobile column knows where it sits).
+  in `index.html` (path, a node circle with the next `data-ref="nodeN"`, a
+  card, its `[x,y]` at the end of `NODES` in `js/page.js` — and a `data-m` so
+  the mobile column knows where it sits).
 - **Scroll feel** — tuning constants live in `updateScroll()` in
-  `index.html`: entry distance (170), settle window (vh * .38), and the
+  `js/page.js`: entry distance (170), settle window (vh * .38), and the
   mid-viewport pin (vh * .5) for the route tip. The nav's flight speed is
   in `glideTo()` just above it.
 
@@ -588,7 +576,8 @@ To reskin, edit those two token blocks and nothing else.
 3. (Optional) add a `CNAME` file with your custom domain.
 
 Notes:
-- Coastlines load at runtime from the pinned `world-atlas` CDN
-  (Natural Earth data, public domain); the globe degrades gracefully offline.
+- Coastlines are `assets/land-110m.json` (world-atlas 2.0.2, ISC; Natural
+  Earth data, public domain); if it fails to load the globe still draws its
+  grid and route.
 - ES modules require http(s) — use Pages or any local server, not `file://`.
 - Works from 320px up; no horizontal scroll at any width.

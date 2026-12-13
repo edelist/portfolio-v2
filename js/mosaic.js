@@ -86,8 +86,11 @@
     .grid{position:absolute;top:0;bottom:0;left:0;display:flex;gap:${GAPPX}px;
           padding:${GAPPX}px 0;box-sizing:border-box;will-change:transform}
     .col{display:flex;flex-direction:column;gap:${GAPPX}px;flex:none}
+    /* opacity/filter here are the unlit look (lit = 0) that frame() also
+       writes, so a tile already rests dimmed before the first frame runs */
     .tile{position:relative;flex:1;min-height:0;border-radius:4px;
           background:rgba(var(--ink-rgb,233,237,242),.035);
+          opacity:var(--mosaic-rest,${REST_FALLBACK});filter:grayscale(1) saturate(.6);
           will-change:opacity,filter,transform;
           transform-origin:50% 50%}
     .inner{position:absolute;inset:0;border-radius:inherit;overflow:hidden}

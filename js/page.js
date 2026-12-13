@@ -21,6 +21,13 @@ import * as term from './terminal.js';
 
 const ref = name => document.querySelector(`[data-ref="${name}"]`);
 
+// The route's node circles, in data-ref order (node0, node1, …), as [x, y] in
+// the stage's 1200px coordinates. Every node sits on a TURNING POINT of the
+// curve — that is what lets the 30px label rule work (see README). A stop
+// added between two of these lands where the curve runs flat and its label
+// cannot clear the line; branch it off a node instead, as boas.lab does.
+const NODES = [[150,120],[820,340],[250,560],[830,1100],[270,1360],[800,1600],[300,1830],[900,1990],[830,740]];
+
 class Page {
   // Munich wall clock + terminal scrollback ({ text, cls } per line; cls is
   // jos-echo for what you typed, jos-out for the reply) + the focused city
@@ -45,7 +52,7 @@ class Page {
     this.stageEl = ref('stage'); this.termIn = ref('termIn'); this.termBox = ref('termLines');
     this.clockEl = ref('clock'); this.hudTpl = ref('hud');
     // timeline node circles, lit in updateScroll() as the route draws
-    this.nodes = Array.from({ length: 9 }, (_, i) => ref('node' + i));
+    this.nodes = NODES.map((_, i) => ref('node' + i));
   }
 
   mount() {
@@ -135,11 +142,6 @@ class Page {
       this.pathLen = this.pathEl.getTotalLength();
       this.pathEl.style.strokeDasharray = String(this.pathLen);
       this.pathEl.style.strokeDashoffset = String(this.pathLen);
-      // Every node sits on a TURNING POINT of the curve — that is what lets the
-      // 30px label rule work (see README). A stop added between two of these
-      // lands where the curve runs flat and its label cannot clear the line;
-      // branch it off a node instead, as boas.lab does.
-      const pts = [[150,120],[820,340],[250,560],[830,1100],[270,1360],[800,1600],[300,1830],[900,1990],[830,740]];
       // One pass of 401 samples serves both tables. getPointAtLength walks the
       // path on every call, so sampling once instead of once per node is what
       // keeps this off the critical path (~10x fewer calls, identical result).
@@ -151,7 +153,7 @@ class Page {
       let ymax = -1e9;
       for (const p of samples) { ymax = Math.max(ymax, p.y); this.ys.push(ymax); }
       // each node's fraction: the nearest sample to it
-      this.fr = pts.map(([x, y]) => {
+      this.fr = NODES.map(([x, y]) => {
         let best = 0, bd = Infinity;
         samples.forEach((p, i) => {
           const d = (p.x - x) ** 2 + (p.y - y) ** 2;

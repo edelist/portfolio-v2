@@ -26,17 +26,26 @@ Filenames are referenced directly in `index.html`, so they must match:
 
 No logo by choice: `manhattan.nyc`, `Hockey`, `hongkong.sar`, `Sports`, `Music`, `Boarding`, `sites.bu.edu/boas`, `tellura.pub`, `tke.dodgeball`.
 
-## These files are far too big
+## These files are too big — and the obvious fixes change how they look
 
-They render at **15×15 px** but total ~2.9 MB — `boston-university.svg` alone is
-1.2 MB, `roomform.svg` 688 KB. That is ~2.9 MB of page weight spent on marks
-smaller than a favicon, all of it on the critical path for the timeline.
+They render at **15×15 px** but total 2.1 MB (575 KB as served, gzipped) —
+`roomform.svg` alone is 702 KB, `boston-university.svg` 408 KB. They are
+auto-traced: thousands of path nodes for detail invisible at 15px.
 
-Worth running each through an SVG minifier (SVGO, or "Save as → optimised SVG"
-in Illustrator/Figma). Most of the bulk is usually embedded raster data, editor
-metadata, or thousands of path nodes describing detail that is invisible at
-15px. If a mark will not reduce, a 32×32 PNG beats a 1 MB SVG comfortably —
-change the extension in `index.html` to match.
+Both quick fixes were measured against the current rendering and rejected:
+
+- **PNG rasters** (even at 1×–4×, made from the browser's own rendering) match
+  only where a logo lands on a whole pixel. On phones, and between 1100 and
+  1260px where the timeline is scaled, card heights put logos at fractional
+  positions; the browser redraws an SVG crisply there but resamples a PNG, and
+  the difference shows (up to 143 of 255 levels on the UCC crest).
+- **Rounding path coordinates** to 1–2 decimals changes the rendering too (up
+  to 108 levels), because these paths use relative coordinates and the
+  rounding accumulates.
+
+The real fix is a clean vector source per mark — the organisation's own SVG,
+or a hand-simplified one — replacing the traced file, checked against the
+current rendering before it lands.
 
 Notes:
 
