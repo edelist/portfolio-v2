@@ -1,7 +1,8 @@
 /**
  * terminal.js — command table for the hero shell.
  *
- * The shell UI lives in index.html; this module is just content.
+ * The shell's markup lives in index.html and js/page.js drives it; this
+ * module is just content.
  * To add a command: add a key here and (optionally) list it in `help`.
  *
  * respond(input) → one of:
@@ -9,8 +10,8 @@
  *   CLEAR                           wipe the screen
  *   GOTO + selector                 print a line, then scroll there
  *
- * The two sentinels are actions rather than replies; the page handles them in
- * runCmd(). Everything else is just content, so adding a command means adding
+ * The two sentinels are actions rather than replies; js/page.js handles them
+ * in runCmd(). Everything else is just content, so adding a command means adding
  * a key to COMMANDS and (optionally) listing it in `help`.
  */
 
@@ -36,7 +37,7 @@ export const COMMANDS = {
   work:    "bu boas.lab → gm → red hat → roomform → kyrall — scroll ↓ for the flight path",
   fun:    "producing & dj'ing · rugby · guitar · learning",
   resume:  "hit the resume button in the status bar — pdf incoming",
-  contact: "jackedelist@gmail.com — socket open",
+  contact: "jack.edelist@gmail.com — socket open",
   ls:      "story/  logs/  contact/   — cd into one, or ./story",
   sudo:    "nice try.",
 };

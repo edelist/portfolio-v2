@@ -17,3 +17,6 @@ ehthumbs.db
 # logs / deps, should any ever appear
 node_modules/
 *.log
+
+# python bytecode from running tools/
+__pycache__/

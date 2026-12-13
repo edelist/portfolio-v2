@@ -1,18 +1,19 @@
 /**
  * photo-slot.js — <photo-slot>, a read-only image frame.
  *
- * Replaces the authoring-time <image-slot> drop zone. This element has no
- * upload path at all: no file input, no drag-and-drop, no click handler. A
- * visitor cannot put their own image on the page, in their browser or
- * anyone else's. The picture comes from the `src` attribute, i.e. a file
- * committed to assets/.
+ * This element has no upload path at all: no file input, no drag-and-drop,
+ * no click handler. A visitor cannot put their own image on the page, in
+ * their browser or anyone else's. The picture comes from the `src`
+ * attribute, i.e. a file committed to assets/.
  *
  * Until a file exists at `src` the slot renders a labelled placeholder, so
  * the layout is correct before every photo is in place.
  *
- * Attributes (all single-word — the page runtime camel-cases hyphenated
- * attribute names on custom elements, so avoid those here):
+ * Attributes:
  *   src     image URL, resolved against the document.
+ *   lazy    load only when the slot nears the viewport. Thumbnails only:
+ *           never on a logo — .jos-logo collapses while its slot is empty, so
+ *           a lazy logo never comes into view and would never load.
  *   fit     'cover' (default) | 'contain'. Use contain for logos.
  *   label   placeholder caption shown while src is missing/broken.
  *   radius  corner radius in px (default 4).
@@ -25,7 +26,7 @@
  * .jos-logo in index.html, which uses :has() to drop the flex gap too).
  *
  * Usage:
- *   <photo-slot src="./assets/photos/hong-kong.jpg" label="hong kong"></photo-slot>
+ *   <photo-slot lazy src="./assets/thumbs/vslam.webp" label="thumbs/vslam.webp"></photo-slot>
  *   <photo-slot src="./assets/logos/red-hat.svg" fit="contain" radius="2"></photo-slot>
  */
 (function () {
@@ -83,16 +84,16 @@
       });
     }
 
-    connectedCallback() { this._render(); this._settle(); }
+    connectedCallback() { this._render(); if (!this.hasAttribute('lazy')) this._settle(); }
     disconnectedCallback() { cancelAnimationFrame(this._raf); }
     attributeChangedCallback() { this._render(); }
 
     /**
      * Is there an image to show? DERIVED from the <img> every time, never
-     * remembered from a transition: the page re-renders on a 1s clock, so
-     * _render() can run long after the load or error fired and still has to
-     * reach the same answer. (Marking the state only when `src` changed left
-     * a failed image looking non-empty forever.)
+     * remembered from a transition: _render() can run again long after the
+     * load or error fired (any attribute change) and still has to reach the
+     * same answer. (Marking the state only when `src` changed left a failed
+     * image looking non-empty forever.)
      */
     _isEmpty() {
       if (!(this.getAttribute('src') || '')) return true;
@@ -107,10 +108,11 @@
     _sync() { this._setEmpty(this._isEmpty()); }
     /**
      * Converge on the derived answer after a src change. load/error are the
-     * primary signal, but a slot can miss one — an element re-created by the
-     * page runtime around an already-cached failure never sees an error fire
-     * — and a stale "not empty" leaves a 15px hole in the row forever. So
-     * re-check each frame until the image has settled, then stop.
+     * primary signal; this is the backstop, because a stale "not empty"
+     * leaves a 15px hole in a card's title row forever. It re-checks each
+     * frame until the image has settled, then stops. Not used for `lazy`
+     * slots: their image may not start loading for a long time, and their
+     * load/error events cover them.
      */
     _settle() {
       cancelAnimationFrame(this._raf);
@@ -130,11 +132,12 @@
       this._ph.style.borderRadius = radius;
       this._phText.textContent = this.getAttribute('label') || '';
       this._img.style.objectFit = fit;
+      this._img.loading = this.hasAttribute('lazy') ? 'lazy' : 'eager';
       if (this._img.getAttribute('src') !== src) {
         this._img.classList.remove('on');
         if (src) this._img.setAttribute('src', src);
         else this._img.removeAttribute('src');
-        this._settle();
+        if (!this.hasAttribute('lazy')) this._settle();
       }
       this._sync();
     }

@@ -77,6 +77,15 @@
   // a dark page reads as "washed-out grey grid" on a light one.
   const REST_FALLBACK = 0.14;
   const PEAK_FALLBACK = 0.92;
+  // ── photo size ─────────────────────────────────────────────────────────
+  // Every photo exists at two sizes (tools/photos.py writes both): NAME.webp,
+  // 720px on its short side, and NAME-480.webp. A tile takes the small one when
+  // its larger side, in device pixels, is at most SMALL — phones and laptops
+  // up to ~1440px wide — and the large one on bigger and denser screens.
+  const SMALL = 480;
+  // prefers-reduced-motion: the wall holds still (no pan, no sweep, no lift);
+  // the cursor still lights the photos under it. Read live.
+  const STILL = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   const CSS = `
     :host{display:block;position:relative;overflow:hidden}
@@ -86,8 +95,11 @@
     .grid{position:absolute;top:0;bottom:0;left:0;display:flex;gap:${GAPPX}px;
           padding:${GAPPX}px 0;box-sizing:border-box;will-change:transform}
     .col{display:flex;flex-direction:column;gap:${GAPPX}px;flex:none}
+    /* opacity/filter here are the unlit look (lit = 0) that frame() also
+       writes, so a tile already rests dimmed before the first frame runs */
     .tile{position:relative;flex:1;min-height:0;border-radius:4px;
           background:rgba(var(--ink-rgb,233,237,242),.035);
+          opacity:var(--mosaic-rest,${REST_FALLBACK});filter:grayscale(1) saturate(.6);
           will-change:opacity,filter,transform;
           transform-origin:50% 50%}
     .inner{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
@@ -250,6 +262,8 @@
      * The tile below is not banned — it is assigned next, and bans this one.
      */
     _fill(col) {
+      const need = this._tilePx();
+      const small = need > 0 && need <= SMALL;
       const i = this._belt.indexOf(col);
       const left = this._belt[i - 1], right = this._belt[i + 1];
       col.tiles.forEach((t, r) => {
@@ -262,8 +276,17 @@
         if (!u || u === t.src) return;
         t.src = u;
         t.img.classList.remove('on');
-        t.img.setAttribute('src', u);
+        t.img.setAttribute('src', small ? u.replace(/\.webp$/, '-' + SMALL + '.webp') : u);
       });
+    }
+
+    /** Largest side of one tile in device pixels; 0 before the wall has a size. */
+    _tilePx() {
+      const r = this.getBoundingClientRect();
+      if (!r.width || !r.height) return 0;
+      const w = (r.width - (this._nCols - 1) * GAPPX) / this._nCols;
+      const h = (r.height - (this._nRows + 1) * GAPPX) / this._nRows;
+      return Math.max(w, h) * (window.devicePixelRatio || 1);
     }
 
     /** Move the right-most column round to the front of the belt and refill
@@ -287,11 +310,13 @@
 
     /**
      * One frame of lighting. px/py are viewport coordinates of the pointer
-     * (pass -1e4 to park the cursor light off-grid); now is ms.
+     * (pass -1e4 to park the cursor light off-grid); now is ms; rect is this
+     * element's box if the caller already measured it this frame.
      */
-    frame(px, py, now) {
+    frame(px, py, now, rect) {
       if (!this._tiles.length) return;
-      const r = this.getBoundingClientRect();
+      const r = rect || this.getBoundingClientRect();   // the page passes its box, read before it wrote any style
+      const still = STILL.matches;
       if (r.width <= 0 || r.bottom < -200 || r.top > innerHeight + 200) return;
 
       // advance the belt, recycling any column that has cleared the left edge
@@ -301,7 +326,7 @@
       // teleporting the belt on resume; the lower one stops a `now` that ever
       // goes backwards from driving the offset negative, which the modulo
       // below cannot pull back — the belt would slide away and never return.
-      const dt = Math.max(0, Math.min(MAX_DT, this._lastNow ? now - this._lastNow : 0));
+      const dt = still ? 0 : Math.max(0, Math.min(MAX_DT, this._lastNow ? now - this._lastNow : 0));
       this._lastNow = now;
       this._offset += dt * (step / PAN_MS);
       while (this._offset >= step) { this._offset -= step; this._recycle(); }
@@ -318,7 +343,7 @@
 
       // sweep front: -0.35 → 1.35 during SWEEP, then parked off-grid
       const u = (now % CYCLE) / SWEEP;
-      const front = u <= 1 ? -0.35 + u * 1.7 : 99;
+      const front = !still && u <= 1 ? -0.35 + u * 1.7 : 99;
       const bend = Math.sin(now / 2600);
 
       // pointer in normalized grid space; aspect-correct the vertical axis
@@ -355,7 +380,7 @@
         const s = t.el.style;
         s.opacity = (this._rest + (this._peak - this._rest) * lit).toFixed(3);
         s.filter = `grayscale(${(1 - lit).toFixed(3)}) saturate(${(.6 + .6 * lit).toFixed(2)})`;
-        s.transform = lit > .01 ? `scale(${(1 + .018 * lit).toFixed(4)})` : '';
+        s.transform = !still && lit > .01 ? `scale(${(1 + .018 * lit).toFixed(4)})` : '';
         s.zIndex = lit > .35 ? '1' : '';
         // the leading edge rims the tile it is crossing, echoing the cursor ring
         const rimA = Math.max(core * .75, hov * .35);

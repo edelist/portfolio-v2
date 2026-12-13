@@ -13,6 +13,11 @@
  *
  * Order of preference: saved choice → OS setting → dark.
  *
+ * The browser's toolbar colour follows too: the two <meta name="theme-color">
+ * tags in index.html carry the dark and light colours (by OS scheme); once a
+ * theme is applied both are set to that theme's colour, so a visitor who picks
+ * light on a dark OS gets a light toolbar.
+ *
  * API (window.jackTheme):
  *   get()          → 'dark' | 'light'
  *   set(t)         apply and remember
@@ -29,7 +34,15 @@
   if (saved !== 'light' && saved !== 'dark') saved = null;
 
   const media = window.matchMedia && matchMedia('(prefers-color-scheme: light)');
-  root.setAttribute('data-theme', saved || (media && media.matches ? 'light' : 'dark'));
+  // the toolbar colours, read once from the meta tags (their media query says which is which)
+  const metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+  const bar = {};
+  metas.forEach(m => { bar[/light/.test(m.getAttribute('media') || '') ? 'light' : 'dark'] = m.getAttribute('content'); });
+  function apply(t) {
+    root.setAttribute('data-theme', t);
+    if (bar[t]) metas.forEach(m => m.setAttribute('content', bar[t]));
+  }
+  apply(saved || (media && media.matches ? 'light' : 'dark'));
 
   // Follow the OS while the visitor hasn't made an explicit choice.
   if (media && media.addEventListener) {
@@ -37,7 +50,7 @@
       let s = null;
       try { s = localStorage.getItem(KEY); } catch (err) { /* ignore */ }
       if (s === 'light' || s === 'dark') return;
-      root.setAttribute('data-theme', e.matches ? 'light' : 'dark');
+      apply(e.matches ? 'light' : 'dark');
       subs.forEach(fn => fn(root.getAttribute('data-theme')));
     });
   }
@@ -46,7 +59,7 @@
     get() { return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; },
     set(t) {
       const v = t === 'light' ? 'light' : 'dark';
-      root.setAttribute('data-theme', v);
+      apply(v);
       try { localStorage.setItem(KEY, v); } catch (e) { /* ignore */ }
       subs.forEach(fn => fn(v));
     },

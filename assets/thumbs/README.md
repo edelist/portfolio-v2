@@ -8,32 +8,37 @@ Filenames are referenced directly in `index.html`, so they must match:
 
 | file                        | card               | have it? |
 | --------------------------- | ------------------ | -------- |
-| `roomform.jpg`              | `roomform.ai`      | yes      |
-| `dodgeball.jpg`             | `tke.dodgeball`    | yes      |
-| `ansible-wrangler.jpg`      | `ansible.wrangler` | yes      |
-| `vslam.jpg`                 | `vslam.3d`         | yes      |
-| `audio-style-transfer.jpg`  | `melstyle.ai`      | yes      |
-| `filesystem.jpg`            | `fs.impl`          | yes      |
-| `threads.jpg`               | `threads.lib`      | yes      |
-| `unix-shell.jpg`            | `unix.shell`       | yes      |
-| `alu.jpg`                   | `alu.v`            | yes      |
-| `sevenseg.jpg`              | `sevenseg.drv`     | yes      |
-| `bike-light.jpg`            | `bike.light`       | yes      |
-| `fpga-clock.jpg`            | `fpga.clock`       | yes      |
-| `gopher.jpg`                | `gopher.app`       | yes      |
-| `tellura.jpg`               | `tellura.pub`      | yes      |
-| `pokemon.jpg`               | `pokemon.sim`      | yes      |
+| `roomform.webp`             | `roomform.ai`      | yes      |
+| `dodgeball.webp`            | `tke.dodgeball`    | yes      |
+| `ansible-wrangler.webp`     | `ansible.wrangler` | yes      |
+| `vslam.webp`                | `vslam.3d`         | yes      |
+| `audio-style-transfer.webp` | `melstyle.ai`      | yes      |
+| `filesystem.webp`           | `fs.impl`          | yes      |
+| `threads.webp`              | `threads.lib`      | yes      |
+| `unix-shell.webp`           | `unix.shell`       | yes      |
+| `alu.webp`                  | `alu.v`            | yes      |
+| `sevenseg.webp`             | `sevenseg.drv`     | yes      |
+| `bike-light.webp`           | `bike.light`       | yes      |
+| `fpga-clock.webp`           | `fpga.clock`       | yes      |
+| `gopher.webp`               | `gopher.app`       | yes      |
+| `tellura.webp`              | `tellura.pub`      | yes      |
+| `pokemon.webp`              | `pokemon.sim`      | yes      |
 
 All fifteen are in. **A missing file would not be a broken layout** anyway:
 `<photo-slot>` renders a dashed placeholder captioned with the path it wants,
 at the correct size, so a replacement can land whenever.
 
+**They load lazily** (`lazy` on each `<photo-slot>`): the browser fetches a
+thumbnail only as the logs section nears the screen, so the first visit
+doesn't spend ~320KB on images far below the fold. Keep `lazy` on new
+thumbnails — and never put it on a logo (see `js/photo-slot.js`).
+
 ## How these were normalised
 
 The supplied files ranged from 200×200 to 2777×1857, aspect ratios from 0.92
 to 3.50, and seven of them were PNGs carrying a `.jpg` extension. They were
-converted to real progressive JPEGs at 16:10 under two different treatments,
-because they are two different kinds of picture:
+cut to 16:10 under two different treatments, because they are two different
+kinds of picture (and are now WebP — see "If you replace one"):
 
 - **Crop** (`bike-light`, `tellura`, `unix-shell`) — photos, and anything
   already near 16:10. Centre-cropped to fill the pane.
@@ -57,16 +62,21 @@ rather than being stretched to mush.
 
 ## If you replace one
 
-16:10, ~1000×625, under 250KB, and **it must survive being desaturated** —
-the pane sits at `grayscale(.55)` / 82% opacity until you hover the card, so
-an image that reads only through its colour will look dead at rest.
+Cut it to 16:10 by the crop/fit rule above (that is what keeps the wide ones
+legible), then
 
-Drop a new file in at any aspect ratio and re-run the normalisation rather
-than hand-cropping; the crop/fit rule is what keeps the wide ones legible.
+```
+python3 tools/photos.py --thumb ~/Desktop/vslam-16x10.png vslam
+```
+
+writes `assets/thumbs/vslam.webp`: at most 1000px wide, WebP quality 85,
+colour profile kept. **It must survive being desaturated** — the pane sits at
+`grayscale(.55)` / 82% opacity until you hover the card, so an image that
+reads only through its colour will look dead at rest.
 
 ## Two things worth knowing
 
-**`unix-shell.jpg` is 267×167** — smaller than the 379px box it renders in,
+**`unix-shell.webp` is 267×167** — smaller than the 379px box it renders in,
 so it is visibly soft, and worse on a hidpi screen. It's the only one below
 1×. A larger source would fix it.
 
