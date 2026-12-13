@@ -27,16 +27,19 @@ js/globe.js           the hero globe: projection math, coastlines, flight
                       route, drag/inertia, hover lighting, click-to-focus
 js/terminal.js        terminal command table + the ./story · cd story
                       navigation targets — add commands here
-tools/photos.py       prepares a photo for the hero wall (see assets/photos)
+tools/photos.py       prepares hero photos and log thumbnails (see the
+                      READMEs in assets/photos and assets/thumbs)
+tools/logos.mjs       renders the logo PNGs from assets/logos/src (see there)
 assets/photos/        your photos (see the README in there)
-assets/logos/         company / school marks (see the README in there)
+assets/logos/         company / school marks: SVG sources in src/, the PNGs
+                      the page loads beside them (see the README in there)
 assets/thumbs/        log-card thumbnails (see the README in there)
 assets/favicon.svg    THE mark — shell prompt on an accent tile; edit this one
 assets/favicon.ico    …and re-export the rasters to match (favicon-16/-32,
 assets/og.png         apple-touch-icon, icon-192/-512). og.png is the 1200×630
                       social card.
-assets/fonts/         Space Grotesk, JetBrains Mono and the Font Awesome icon
-                      font, with their licences (see the README in there)
+assets/fonts/         Space Grotesk and JetBrains Mono, with their licences
+                      (see the README in there; the icons are inline SVG)
 assets/land-110m.json the globe's coastlines (Natural Earth via world-atlas)
 ```
 
@@ -417,8 +420,9 @@ actually withhold the content:
 ## How the page loads
 
 The page is plain HTML: what the server sends is what renders. Nothing third
-party is on the critical path either — the fonts, the icon font and the
-globe's coastlines are files in this repo, so the site works on a network
+party is on the critical path either — the fonts and the globe's
+coastlines are files in this repo, and the icons are inline SVG, so the site
+works on a network
 that blocks public CDNs and sends visitors' addresses to no one else.
 
 In load order:
@@ -426,8 +430,9 @@ In load order:
 1. `<head>`: `js/theme.js` (blocking, tiny — the theme must be set before
    first paint), `modulepreload` for `js/page.js` and the two modules it
    imports, a `preload` for the coastline data, then the whole stylesheet
-   inline: `@font-face` rules, the eight Font Awesome rules, theme tokens and
-   page styles. No external stylesheet holds up first paint.
+   inline: `@font-face` rules, theme tokens and page styles. No external
+   stylesheet holds up first paint, and no icon font has to arrive before the
+   icons show.
 2. `photos.js`, `photo-slot.js`, `mosaic.js` are `defer`, so they run after
    parsing and never delay first paint. Until `mosaic.js` runs the wall is
    empty; its tiles start in the dimmed resting state, so nothing flashes.
@@ -438,11 +443,26 @@ In load order:
    `js/terminal.js` statically, so the shell answers the first command typed;
    `js/globe.js` it imports on its own and fits on arrival.
 
-Two things keep the transfer small: the hero photos are prepared by
-`tools/photos.py` (3.1 MB for the 25, from 12.9 MB of camera originals — see
-`assets/photos/README.md`), and the project thumbnails load only as the logs
-section nears the screen. The card logos are the largest remaining item
-(575 KB gzipped); `assets/logos/README.md` says why they are left as they are.
+Every image is prepared for its job, so the transfer stays small:
+
+| images | as served | how |
+| ------ | --------- | --- |
+| hero wall, 25 photos | 1.0 MB on phones and laptops, 1.9 MB on bigger or denser screens (from 12.9 MB of camera originals) | WebP at two sizes, `tools/photos.py`; the wall picks per screen |
+| log thumbnails, 15 | ~320 KB, only as the logs section nears the screen | WebP, `tools/photos.py --thumb`; `lazy` |
+| card logos, 14 | 55 KB (from 2.1 MB of traced SVG) | PNG at 1x–4x, `tools/logos.mjs` |
+| flags, favicons, social card | a few KB | SVG / small PNG, as they were |
+
+## Reduced motion
+
+With the OS's "reduce motion" setting on, the page holds still: the globe
+stops spinning and drifting (focusing a city jumps to it), the travelling dot
+and Munich's pulse stop, the photo wall stops panning and sweeping, cards are
+simply in place instead of sliding in, and in-page links jump instead of
+gliding. What follows the visitor's own hand stays — the cursor, dragging
+the globe, the cursor's light on the wall, and the route drawing to the
+scroll position. CSS animations (the caret, the scroll hints, the thumbnail
+sweep) are stopped by the reduced-motion block at the foot of the stylesheet.
+The setting is read live, so switching it applies at once.
 
 ## Metadata, favicon & social cards
 
@@ -512,9 +532,11 @@ the attribute and the whole site re-skins, canvas globe included (it reads
 `js/theme.js` loads in the real `<head>` so the theme resolves *before* first
 paint — no dark flash on a light-mode reload. It prefers a saved choice, then
 the OS setting, then dark, and keeps following the OS until the visitor picks
-a side with the status-bar toggle.
+a side with the status-bar toggle. The browser's toolbar colour follows the
+theme too (it sets both `<meta name="theme-color">` tags to the active one).
 
-To reskin, edit those two token blocks and nothing else.
+To reskin, edit those two token blocks and nothing else (and the two
+`theme-color` values in `<head>`, which are the two `--bg`s).
 
 ## Editing guide
 
@@ -534,7 +556,7 @@ To reskin, edit those two token blocks and nothing else.
   ignored cross-origin.)
 - **Log card order** — newest-first by DOM order, so changing a date may mean
   moving the block. Every CTA is a live link; nothing is a placeholder.
-- **Log thumbnails** — all fifteen are in. `unix-shell.jpg` is the weak one:
+- **Log thumbnails** — all fifteen are in. `unix-shell.webp` is the weak one:
   267px of source in a 379px box, so it renders soft. See
   `assets/thumbs/README.md` for sizing and the crop/fit rule.
 - **Copy / resume content** — the card divs in `index.html`; each has an

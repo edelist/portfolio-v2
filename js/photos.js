@@ -8,9 +8,10 @@
  *
  * To add a hero-mosaic photo:
  *   1. python3 tools/photos.py <your photo> hero-NN
- *      (writes assets/photos/hero-NN.webp: 720px on the short side, WebP,
- *      colour profile kept — see that script for why)
- *   2. add 'hero-NN.webp' to the `mosaic` list below
+ *      (writes assets/photos/hero-NN.webp, 720px on the short side, and
+ *      hero-NN-480.webp, 480px — WebP, colour profile kept; see that script)
+ *   2. add 'hero-NN.webp' to the `mosaic` list below (the wall uses the
+ *      -480 file on screens that don't need more — js/mosaic.js)
  * Missing files are skipped silently, so a half-filled list still renders.
  * The whole pool loads on first visit, so keep it to photos prepared that
  * way rather than camera originals.

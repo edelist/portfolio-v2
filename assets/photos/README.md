@@ -16,18 +16,23 @@ wall a few photos at a time.
 python3 tools/photos.py ~/Pictures/IMG_4410.jpg hero-26
 ```
 
-writes `hero-26.webp` here — EXIF rotation applied, 720px on the short side
-(never enlarged), WebP quality 90, **colour profile kept** — then add
-`'hero-26.webp'` to the list in `js/photos.js`. Needs Pillow.
+writes `hero-26.webp` (720px on the short side) and `hero-26-480.webp`
+(480px) here — EXIF rotation applied, never enlarged, WebP quality 80,
+**colour profile kept** — then add `'hero-26.webp'` to the list in
+`js/photos.js`. Needs Pillow. Both files are needed: the wall picks the size
+each screen needs.
 
 Why those settings:
 
 - **the whole pool loads, eagerly, on first visit**, because this wall is the
-  hero background and above the fold. Camera originals made it 12.9 MB; the
-  same 25 photos prepared this way are 3.1 MB.
-- 720px is the largest a tile ever gets on its short side (a 5K screen at 2×),
-  so no screen enlarges a prepared photo. The four already smaller than that
-  (`hero-14`, `-15`, `-17`, `-18`) are kept at their own size.
+  hero background and above the fold. Camera originals made it 12.9 MB;
+  prepared this way the 25 are 1.0 MB at 480px and 1.9 MB at 720px, and a
+  screen loads one set.
+- a tile's larger side, in device pixels, is at most 480 on phones and on
+  laptops up to ~1440px wide, so those get the 480 set (`js/mosaic.js` decides
+  per tile); 720 is the most a tile ever needs (a 5K screen at 2×), so no
+  screen enlarges a prepared photo. The four already smaller than 720
+  (`hero-14`, `-15`, `-17`, `-18`) are kept at their own size there.
 - phone photos are often **Display P3**. Dropping the profile, as most
   converters do by default, leaves them 6–12% less saturated.
 - landscape or portrait both work; tiles crop to fill.

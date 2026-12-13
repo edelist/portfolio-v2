@@ -28,6 +28,12 @@ const ref = name => document.querySelector(`[data-ref="${name}"]`);
 // cannot clear the line; branch it off a node instead, as boas.lab does.
 const NODES = [[150,120],[820,340],[250,560],[830,1100],[270,1360],[800,1600],[300,1830],[900,1990],[830,740]];
 
+// prefers-reduced-motion: cards are simply in place (no slide-in) and in-page
+// links jump instead of gliding. What follows the visitor's own pointer and
+// scroll (the cursor, the route drawing to the scroll position) stays; the
+// globe and the wall hold still on their own (js/globe.js, js/mosaic.js).
+const STILL = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
 class Page {
   // Munich wall clock + terminal scrollback ({ text, cls } per line; cls is
   // jos-echo for what you typed, jos-out for the reply) + the focused city
@@ -122,6 +128,7 @@ class Page {
     window.addEventListener('keydown', this.onKey);
     this.onScroll = () => { this.scrollDirty = true; };
     window.addEventListener('scroll', this.onScroll, { passive: true });
+    if (STILL.addEventListener) STILL.addEventListener('change', this.onScroll);   // settle or release the cards
     // one handler for both layouts; rAF-coalesced so a window drag doesn't
     // run the hero's measure-and-fit pass on every intermediate pixel
     this.onResize = () => {
@@ -129,7 +136,7 @@ class Page {
       this.resizeRaf = requestAnimationFrame(() => {
         this.resizeRaf = 0;
         this.layoutHero(); this.layoutStage();
-        this.flyEls = null;          // re-derive slide directions for the new width
+        this.flyStale = true;        // re-derive slide directions for the new width
         this.scrollDirty = true;
       });
     };
@@ -172,8 +179,13 @@ class Page {
       document.fonts.ready.then(() => { this.layoutHero(); this.scrollDirty = true; });
     }
     this.scrollDirty = true;
-    // one rAF loop drives cursor easing, globe frames, and scroll updates
+    // One rAF loop drives cursor easing, globe frames, and scroll updates. It
+    // measures everything it needs first and only then writes styles, so no
+    // frame makes the browser recompute layout halfway through.
     const loop = (now) => {
+      const globeBox = this.globe ? this.globeEl.getBoundingClientRect() : null;
+      const wallBox = this.mosaicEl && this.mosaicEl.frame ? this.mosaicEl.getBoundingClientRect() : null;
+      if (this.scrollDirty) { this.scrollDirty = false; this.updateScroll(); }   // reads, then writes, on its own
       this.dx += (this.mx - this.dx) * .4; this.dy += (this.my - this.dy) * .4;
       this.rx += (this.mx - this.rx) * .16; this.ry += (this.my - this.ry) * .16;
       this.gx += (this.mx - this.gx) * .07; this.gy += (this.my - this.gy) * .07;
@@ -188,14 +200,16 @@ class Page {
       if (this.ringEl) {
         const c = this.ringMax / 2;
         this.ringEl.style.transform = `translate(${this.rx - c}px,${this.ry - c}px) scale(${this.sc})`;
-        this.ringEl.style.borderColor = this.hot ? 'rgba(var(--accent-rgb),.9)' : 'rgba(var(--ink-rgb),.5)';
+        if (this.hot !== this.ringHotShown) {
+          this.ringHotShown = this.hot;
+          this.ringEl.style.borderColor = this.hot ? 'rgba(var(--accent-rgb),.9)' : 'rgba(var(--ink-rgb),.5)';
+        }
       }
       if (this.glowEl) this.glowEl.style.transform = `translate(${this.gx - 260}px,${this.gy - 260}px)`;
-      if (this.globe) this.globe.frame();
+      if (this.globe) this.globe.frame(globeBox);
       // the mosaic's sweep + cursor light share this loop and the pointer
       // position already tracked for the custom cursor
-      if (this.mosaicEl && this.mosaicEl.frame) this.mosaicEl.frame(this.mx, this.my, now || performance.now());
-      if (this.scrollDirty) { this.scrollDirty = false; this.updateScroll(); }
+      if (wallBox) this.mosaicEl.frame(this.mx, this.my, now || performance.now(), wallBox);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -276,6 +290,7 @@ class Page {
     const dist = end - start;
     this.cancelGlide();
     if (Math.abs(dist) < 2) return;
+    if (STILL.matches) { window.scrollTo(0, end); return; }   // reduced motion: jump
     const dur = Math.min(1400, Math.max(420, Math.abs(dist) * .42));
     const t0 = performance.now();
     // Any real input hands control straight back — a page that keeps flying
@@ -390,44 +405,51 @@ class Page {
       p = (lo + (yT - ys[lo]) / (ys[hi] - ys[lo] || 1)) / N;
     }
     if (!drawn) p = 1;   // no route on screen: leave every node lit, skip the draw
-    this.pathEl.style.strokeDashoffset = String(this.pathLen * (1 - p));
-    if (drawn && this.travelerEl) {
-      const pt = this.pathEl.getPointAtLength(this.pathLen * p);
-      this.travelerEl.setAttribute('transform', `translate(${pt.x},${pt.y})`);
+    // scroll reveal v2: [data-fly] elements slide in from their own side of the
+    // page (left-half from the left, right-half from the right; near-centered
+    // ones alternate), easing into place by mid-viewport.
+    // data-fly = speed multiplier · data-fly-rot = preserved authored rotation
+    if (!this.flyEls || this.flyStale) {
+      // Measured where they sit untranslated: any offset they already carry
+      // (a resize mid-reveal) is taken back out, and kept, so the next frame
+      // continues from it instead of jumping.
+      const mid = window.innerWidth / 2;
+      const prev = new Map((this.flyEls || []).map(f => [f.el, f]));
+      this.flyEls = Array.from(document.querySelectorAll('[data-fly]')).map((el, i) => {
+        const was = prev.get(el) || { tx: 0, ty: 0 };
+        const er = el.getBoundingClientRect();
+        const off = er.left - was.tx + er.width / 2 - mid;
+        const sign = Math.abs(off) < 60 ? (i % 2 ? 1 : -1) : (off < 0 ? -1 : 1);
+        return { el, sign, tx: was.tx, ty: was.ty,
+          sp: parseFloat(el.getAttribute('data-fly')) || 1,
+          rot: el.getAttribute('data-fly-rot') || '' };
+      });
+      this.flyStale = false;
     }
+    // every read happens before the first write below
+    const tops = this.flyEls.map(f => f.el.getBoundingClientRect().top - f.ty);   // untranslated positions
+    const pt = drawn && this.travelerEl ? this.pathEl.getPointAtLength(this.pathLen * p) : null;
+    const maxScroll = document.documentElement.scrollHeight - vh;
+    const atEnd = maxScroll - scrollY < 40;   // force-settle at the very bottom
+
+    this.pathEl.style.strokeDashoffset = String(this.pathLen * (1 - p));
+    if (pt) this.travelerEl.setAttribute('transform', `translate(${pt.x},${pt.y})`);
     this.nodes.forEach((n, i) => {
       if (!n || !this.fr) return;
       const lit = p >= this.fr[i] - .004;
       n.style.fill = lit ? 'var(--accent)' : 'var(--node)';
       n.style.stroke = lit ? 'var(--accent)' : 'rgba(var(--hair-rgb),.3)';
     });
-    // scroll reveal v2: [data-fly] elements slide in from their own side of the
-    // page (left-half from the left, right-half from the right; near-centered
-    // ones alternate), easing into place by mid-viewport.
-    // data-fly = speed multiplier · data-fly-rot = preserved authored rotation
-    if (!this.flyEls) {
-      const mid = window.innerWidth / 2;
-      this.flyEls = Array.from(document.querySelectorAll('[data-fly]')).map((el, i) => {
-        const er = el.getBoundingClientRect();          // pre-transform: built before any offsets
-        const off = er.left + er.width / 2 - mid;
-        const sign = Math.abs(off) < 60 ? (i % 2 ? 1 : -1) : (off < 0 ? -1 : 1);
-        return { el, sign, tx: 0, ty: 0,
-          sp: parseFloat(el.getAttribute('data-fly')) || 1,
-          rot: el.getAttribute('data-fly-rot') || '' };
-      });
-    }
-    const maxScroll = document.documentElement.scrollHeight - vh;
-    const atEnd = maxScroll - scrollY < 40;   // force-settle at the very bottom
     // A 170px sideways entry needs a page wide enough to have sides. In the
     // mobile column every card is full-bleed, so it would only shove content
     // past the edge — there, the reveal is a short lift instead.
     const narrow = innerWidth <= 1100;
     const dx = narrow ? 0 : 170;
     const dy = narrow ? 16 : 28;
-    this.flyEls.forEach(f => {
-      const base = f.el.getBoundingClientRect().top - f.ty;   // untranslated position
+    const still = STILL.matches;
+    this.flyEls.forEach((f, i) => {
       // starts entering at the fold, fully settled by ~57% viewport height
-      const q = atEnd ? 1 : Math.min(1, Math.max(0, (vh * .95 - base) / (vh * .38)));
+      const q = atEnd || still ? 1 : Math.min(1, Math.max(0, (vh * .95 - tops[i]) / (vh * .38)));
       const e = 1 - Math.pow(1 - q, 3);   // ease-out: fast entry, smooth landing
       f.tx = (1 - e) * dx * f.sign * f.sp;
       f.ty = (1 - e) * dy * f.sp;

@@ -5,9 +5,10 @@ traffic-light dots; on a leaf they sit at the left of the row. Either way they
 render at 15×15, greyscale, and colourize when you hover the block they're in
 — leaves included, since they carry `.jos-card` for exactly that.
 
+The page loads PNGs, rendered from the SVG sources in `src/` (see below).
 Filenames are referenced directly in `index.html`, so they must match:
 
-| file                      | where                          | have it? |
+| source in `src/`          | where                          | have it? |
 | -------------------------| ------------------------------ | -------- |
 | `bu-rugby.svg`           | `Men's Rugby` leaf             | yes      |
 | `bu-pep-band.svg`        | `Pep Band` leaf                | yes      |
@@ -26,40 +27,27 @@ Filenames are referenced directly in `index.html`, so they must match:
 
 No logo by choice: `manhattan.nyc`, `Hockey`, `hongkong.sar`, `Sports`, `Music`, `Boarding`, `sites.bu.edu/boas`, `tellura.pub`, `tke.dodgeball`.
 
-## These files are too big — and the obvious fixes change how they look
+## How the PNGs are made
 
-They render at **15×15 px** but total 2.1 MB (575 KB as served, gzipped) —
-`roomform.svg` alone is 702 KB, `boston-university.svg` 408 KB. They are
-auto-traced: thousands of path nodes for detail invisible at 15px.
+The sources in `src/` are auto-traced SVGs — 2.1 MB in all, thousands of path
+nodes for detail invisible at 15px. The page doesn't load them. It loads
+`NAME.png`, `NAME@2x.png`, `NAME@3x.png` and `NAME@4x.png` (55 KB for all
+fourteen), and `<photo-slot hidpi="4">` picks the one for the screen's
+density. To add or change a logo, put its SVG in `src/` and run
 
-Both quick fixes were measured against the current rendering and rejected:
+```
+node tools/logos.mjs NAME
+```
 
-- **PNG rasters** (even at 1×–4×, made from the browser's own rendering) match
-  only where a logo lands on a whole pixel. On phones, and between 1100 and
-  1260px where the timeline is scaled, card heights put logos at fractional
-  positions; the browser redraws an SVG crisply there but resamples a PNG, and
-  the difference shows (up to 143 of 255 levels on the UCC crest).
-- **Rounding path coordinates** to 1–2 decimals changes the rendering too (up
-  to 108 levels), because these paths use relative coordinates and the
-  rounding accumulates.
+which screenshots the SVG exactly as the page draws it (a 15px box,
+`object-fit: contain`) at each density, using the installed Chrome. Then
+point the card's `<photo-slot hidpi="4" src="./assets/logos/NAME.png">` at
+it.
 
-The real fix is a clean vector source per mark — the organisation's own SVG,
-or a hand-simplified one — replacing the traced file, checked against the
-current rendering before it lands.
-
-Notes:
-
-- **SVG preferred** — they're 15px on screen and need to stay crisp. A
-  transparent PNG at 64×64 or larger works too; change the extension in
-  `index.html` if you use one.
-- **Square-ish marks only.** Use the logomark (the icon), not the full
-  wordmark — a wide lockup squeezed into 15px is illegible. The slot uses
-  `fit="contain"`, so it letterboxes rather than crops.
-- **Transparent background**, or the mark will sit in a visible box.
-- A missing file leaves a small dashed placeholder in the header rather
-  than breaking the row, so you can add them one at a time.
-- These are third-party trademarks. Using them to say where you worked is
-  ordinary résumé practice; don't restyle or recolour them.
-
-To add a logo to another card, copy the `<photo-slot class="jos-logo" …>`
-line in that card's header in `index.html`.
+Where a logo lands on whole pixels the PNG shows what the SVG showed. Where
+a card lands on a fractional pixel — on phones, and between 1100 and 1260px
+where the timeline is scaled — the browser resamples the PNG, so a fine mark
+(the UCC crest, Camp Arowhon) reads a touch softer than the SVG did. That is
+the cost of 55 KB instead of 575 KB; a clean vector source per mark (the
+organisation's own SVG, not a trace) would remove it, and a small one could
+then be served as SVG again.

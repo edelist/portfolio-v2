@@ -11,6 +11,9 @@
  *
  * Attributes:
  *   src     image URL, resolved against the document.
+ *   hidpi   N: `src` (a .png) also exists as name@2x.png … name@Nx.png, and
+ *           the browser picks the one matching the screen's density (the
+ *           logos use 4; tools/logos.mjs writes the set).
  *   lazy    load only when the slot nears the viewport. Thumbnails only:
  *           never on a logo — .jos-logo collapses while its slot is empty, so
  *           a lazy logo never comes into view and would never load.
@@ -26,8 +29,8 @@
  * .jos-logo in index.html, which uses :has() to drop the flex gap too).
  *
  * Usage:
- *   <photo-slot lazy src="./assets/thumbs/vslam.jpg" label="thumbs/vslam.jpg"></photo-slot>
- *   <photo-slot src="./assets/logos/red-hat.svg" fit="contain" radius="2"></photo-slot>
+ *   <photo-slot lazy src="./assets/thumbs/vslam.webp" label="thumbs/vslam.webp"></photo-slot>
+ *   <photo-slot hidpi="4" src="./assets/logos/red-hat.png" fit="contain" radius="2"></photo-slot>
  */
 (function () {
   const CSS = `
@@ -59,7 +62,7 @@
     '<circle cx="8.5" cy="10" r="1.6"/><path d="M21 16l-5-5-6 6-3-3-4 4"/></svg>';
 
   class PhotoSlot extends HTMLElement {
-    static get observedAttributes() { return ['src', 'fit', 'label', 'radius', 'quiet']; }
+    static get observedAttributes() { return ['src', 'hidpi', 'fit', 'label', 'radius', 'quiet']; }
 
     constructor() {
       super();
@@ -132,9 +135,18 @@
       this._ph.style.borderRadius = radius;
       this._phText.textContent = this.getAttribute('label') || '';
       this._img.style.objectFit = fit;
+      // hidpi="N": name.png is the 1x file, name@2x.png … name@Nx.png the rest
+      const n = Math.min(4, parseInt(this.getAttribute('hidpi'), 10) || 1);
+      let set = '';
+      if (n > 1 && /\.png$/.test(src)) {
+        set = src + ' 1x';
+        for (let k = 2; k <= n; k++) set += ', ' + src.replace(/\.png$/, '@' + k + 'x.png') + ' ' + k + 'x';
+      }
       this._img.loading = this.hasAttribute('lazy') ? 'lazy' : 'eager';
-      if (this._img.getAttribute('src') !== src) {
+      if (this._img.getAttribute('src') !== src || (this._img.getAttribute('srcset') || '') !== set) {
         this._img.classList.remove('on');
+        if (set) this._img.setAttribute('srcset', set);   // before src, so only one file is fetched
+        else this._img.removeAttribute('srcset');
         if (src) this._img.setAttribute('src', src);
         else this._img.removeAttribute('src');
         if (!this.hasAttribute('lazy')) this._settle();

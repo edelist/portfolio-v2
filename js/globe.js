@@ -52,6 +52,26 @@ function v3(lat, lon) {
   return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)];
 }
 
+/** The 30° graticule as polylines of unit vectors. Fixed, so built once. */
+const GRATICULE = (() => {
+  const lines = [];
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const pts = []; for (let lon = 0; lon <= 360; lon += 6) pts.push(v3(lat, lon)); lines.push(pts);
+  }
+  for (let lon = 0; lon < 360; lon += 30) {
+    const pts = []; for (let lat = -90; lat <= 90; lat += 6) pts.push(v3(lat, lon)); lines.push(pts);
+  }
+  return lines;
+})();
+
+/**
+ * prefers-reduced-motion: the globe holds still — no idle spin, no drift
+ * after a drag, focus jumps instead of swinging, no travelling dot or pulse.
+ * What follows the visitor's own pointer (hover light, dragging) stays.
+ * Read live, so switching the OS setting applies at once.
+ */
+const STILL = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
 /**
  * The stops of Jack's life, in the order the route is flown.
  * ox/oy — per-city label offsets in px, hand-tuned so the clustered
@@ -72,7 +92,7 @@ export const ROUTE = [0, 1, 2, 3, 4, 3, 5];
 
 export class GlobeRenderer {
   /**
-   * @param {HTMLCanvasElement} canvas  square canvas; drawn at 2x for retina.
+   * @param {HTMLCanvasElement} canvas  square canvas; drawn at the screen's pixel ratio, up to 2x.
    * @param {object} [opts]
    * @param {number} [opts.size=460]     CSS pixel size of the canvas.
    * @param {number} [opts.radius=182]   globe radius in CSS px.
@@ -120,25 +140,31 @@ export class GlobeRenderer {
   /**
    * Resize the globe in place — the hero calls this so the whole section
    * fits the viewport at any zoom or screen size. Owns both the CSS box and
-   * the 2×-retina backing store, so the page never sets either.
+   * the backing store, so the page never sets either. The backing store
+   * follows the screen's pixel ratio, capped at 2: a 1x screen draws a
+   * quarter of the pixels, and a 3x phone keeps the cost of a 2x one.
    * @param {number} size  CSS pixels, square.
    */
   setSize(size) {
     size = Math.max(120, Math.round(size));
-    if (size === this.size) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (size === this.size && dpr === this.dpr) return;
     this.size = size;
+    this.dpr = dpr;
     this.c = size / 2;
     this.R = size * this.rFrac;
     this.k = size / 460;            // everything in px scales off this
     this.fs = Math.max(9, Math.round(19 * this.k));   // city label type
-    this.cv.width = size * 2;
-    this.cv.height = size * 2;
+    this.cv.width = Math.round(size * dpr);
+    this.cv.height = Math.round(size * dpr);
     this.cv.style.width = size + 'px';
     this.cv.style.height = size + 'px';
+    this._sig = null;               // the backing store was cleared: redraw
   }
 
   /** Pull the current theme's accent/ink out of the page's CSS tokens. */
   readPalette() {
+    this._sig = null;
     this.accent = cssRGB('--accent-rgb', ACCENT);
     this.ink = cssRGB('--ink-rgb', INK);
     this.soft = cssRGB('--accent-soft-rgb', [173, 206, 255]);
@@ -244,29 +270,48 @@ export class GlobeRenderer {
   }
 
   // ── drawing ──────────────────────────────────────────────────────────
-  /** Draw one frame. Call from requestAnimationFrame; cheap when offscreen. */
-  frame() {
+  /**
+   * Draw one frame. Call from requestAnimationFrame; cheap when offscreen.
+   * @param {DOMRect} [rect]  the canvas's box, if the caller already read it
+   *   this frame (the page reads every box before it writes any style, so
+   *   no frame forces a layout); measured here otherwise.
+   */
+  frame(rect = this.cv.getBoundingClientRect()) {
     const cv = this.cv;
-    const rect = cv.getBoundingClientRect();
     if (rect.bottom < -50 || rect.top > innerHeight + 50) return;
+    const still = STILL.matches;
 
     if (this.focus && !this.dragging) {
-      // ease toward the focused city (shortest way around) and hold there
-      const d = (((this.targetYaw - this.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      this.yaw += d * .08;
-      this.tiltOff += (this.targetTilt - this.tiltOff) * .08;
+      if (still) { this.yaw = this.targetYaw; this.tiltOff = this.targetTilt; }
+      else {
+        // ease toward the focused city (shortest way around) and hold there
+        const d = (((this.targetYaw - this.yaw + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+        this.yaw += d * .08;
+        this.tiltOff += (this.targetTilt - this.tiltOff) * .08;
+      }
     } else if (!this.dragging) {
-      this.yaw += .0035 + this.yawVel;   // idle spin + decaying inertia
-      this.yawVel *= .95;
-      this.tiltOff *= .92;               // spring back to the resting tilt
+      if (still) { this.yawVel = 0; this.tiltOff = 0; }
+      else {
+        this.yaw += .0035 + this.yawVel;   // idle spin + decaying inertia
+        this.yawVel *= .95;
+        this.tiltOff *= .92;               // spring back to the resting tilt
+      }
     }
-    this.zoom += ((this.focus ? 1.22 : 1) - this.zoom) * .08;
+    const zoomTo = this.focus ? 1.22 : 1;
+    this.zoom = still ? zoomTo : this.zoom + (zoomTo - this.zoom) * .08;
 
     const R = this.R * this.zoom, C = this.c;
     const px = this.px, py = this.py;
     const inside = ((px - C) / R) ** 2 + ((py - C) / R) ** 2 < 1;
     this.glow += ((inside || this.dragging ? 1 : 0) - this.glow) * .09;
     const g = this.glow;
+    // Holding still, a frame only needs drawing when something it shows changed
+    if (still) {
+      const sig = [this.yaw, this.tiltOff, this.zoom, Math.round(g * 500), Math.round(px), Math.round(py),
+        this.focus && this.focus.n, this.size, this.landArcs ? 1 : 0].join('|');
+      if (sig === this._sig) return;
+      this._sig = sig;
+    } else this._sig = null;
     const ACC = this.accent, INKC = this.ink, SOFT = this.soft, ia = this.inkA;
     const mix = (i) => Math.round(INKC[i] + (ACC[i] - INKC[i]) * g);
 
@@ -280,7 +325,7 @@ export class GlobeRenderer {
     };
 
     const ctx = cv.getContext('2d');
-    ctx.setTransform(2, 0, 0, 2, 0, 0);   // canvas is 2x its CSS size
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);   // backing store is dpr x its CSS size
     ctx.clearRect(0, 0, this.size, this.size);
 
     /** Stroke a polyline of unit vectors, breaking wherever it dips behind the sphere. */
@@ -312,14 +357,7 @@ export class GlobeRenderer {
     // graticule (30° grid)
     ctx.lineWidth = 1;
     ctx.strokeStyle = `rgba(${mix(0)},${mix(1)},${mix(2)},${.11 + .09 * g})`;
-    for (let lat = -60; lat <= 60; lat += 30) {
-      const pts = []; for (let lon = 0; lon <= 360; lon += 6) pts.push(v3(lat, lon));
-      seg(pts);
-    }
-    for (let lon = 0; lon < 360; lon += 30) {
-      const pts = []; for (let lat = -90; lat <= 90; lat += 6) pts.push(v3(lat, lon));
-      seg(pts);
-    }
+    GRATICULE.forEach(seg);
 
     // coastlines
     if (this.landArcs) {
@@ -334,15 +372,16 @@ export class GlobeRenderer {
     ctx.lineWidth = 1.2 + .5 * g;
     this.arcs.forEach(a => seg(a));
 
-    // traveler dot — continuously flies the whole route
+    // traveler dot — continuously flies the whole route (not when holding still)
     const t = performance.now() / 1000;
+    const pulse = still ? 0 : Math.sin(t * 4);   // Munich's beat
     const segF = ((t * .045) % 1) * this.arcs.length;
     const ai = Math.min(this.arcs.length - 1, Math.floor(segF));
     const arc = this.arcs[ai];
     const kf = (segF - ai) * (arc.length - 1);
     const k0 = Math.min(arc.length - 2, Math.floor(kf)), kt = kf - k0;
     const tp = rot([0, 1, 2].map(j => arc[k0][j] + (arc[k0 + 1][j] - arc[k0][j]) * kt));
-    if (tp[2] > 0) {
+    if (!still && tp[2] > 0) {
       const sx = C + tp[0] * R, sy = C - tp[1] * R;
       ctx.fillStyle = `rgb(${SOFT})`;
       ctx.beginPath(); ctx.arc(sx, sy, 3 * this.k, 0, 7); ctx.fill();
@@ -367,11 +406,11 @@ export class GlobeRenderer {
       const isMuc = city.n === 'MUC';        // Munich = current chapter, always pulses
       const isHot = city === hovered || city === this.focus;
       ctx.fillStyle = isMuc || isHot ? `rgb(${ACC})` : `rgba(${INKC},${.85 * ia})`;
-      ctx.beginPath(); ctx.arc(sx, sy, (isHot ? 4.4 : isMuc ? 3.2 + Math.sin(t * 4) * 1.1 : 2.4) * this.k, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, (isHot ? 4.4 : isMuc ? 3.2 + pulse * 1.1 : 2.4) * this.k, 0, 7); ctx.fill();
       if (isMuc || isHot) {
-        ctx.strokeStyle = `rgba(${ACC},${.5 + Math.sin(t * 4) * .3})`;
+        ctx.strokeStyle = `rgba(${ACC},${.5 + pulse * .3})`;
         ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(sx, sy, ((isHot ? 10 : 8) + Math.sin(t * 4) * 2) * this.k, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx, sy, ((isHot ? 10 : 8) + pulse * 2) * this.k, 0, 7); ctx.stroke();
       }
       if (isHot) ctx.font = Math.round(this.fs * 1.16) + 'px JetBrains Mono, monospace';
       ctx.fillStyle = isMuc || isHot ? `rgb(${SOFT})` : `rgba(${INKC},${.5 * ia})`;
