@@ -448,7 +448,7 @@ Every image is prepared for its job, so the transfer stays small:
 | images | as served | how |
 | ------ | --------- | --- |
 | hero wall, 25 photos | 1.0 MB on phones and laptops, 1.9 MB on bigger or denser screens (from 12.9 MB of camera originals) | WebP at two sizes, `tools/photos.py`; the wall picks per screen |
-| log thumbnails, 15 | ~320 KB, only as the logs section nears the screen | WebP, `tools/photos.py --thumb`; `lazy` |
+| log thumbnails, 15 | ~330 KB, only as the logs section nears the screen | WebP, `tools/photos.py --thumb`; `lazy` |
 | card logos, 14 | 72 KB gzipped (from 575 KB; 2.1 MB raw) | simplified SVG, `tools/logos.py` — still vectors, sharp at any zoom |
 | flags, favicons, social card | a few KB | SVG / small PNG, as they were |
 
@@ -563,9 +563,8 @@ To reskin, edit those two token blocks and nothing else (and the two
   ignored cross-origin.)
 - **Log card order** — newest-first by DOM order, so changing a date may mean
   moving the block. Every CTA is a live link; nothing is a placeholder.
-- **Log thumbnails** — all fifteen are in. `unix-shell.webp` is the weak one:
-  267px of source in a 379px box, so it renders soft. See
-  `assets/thumbs/README.md` for sizing and the crop/fit rule.
+- **Log thumbnails** — all fifteen are in. See `assets/thumbs/README.md` for
+  sizing and the crop/fit rule.
 - **Copy / resume content** — the card divs in `index.html`; each has an
   OS-window header (`munich.kyrall`, `boston.bu`, …) and an `id="stop-…"`
   anchor used by the globe's "open chapter" links.
