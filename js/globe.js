@@ -172,6 +172,10 @@ export class GlobeRenderer {
     // is already strong, so the whole ink channel is damped there; on dark
     // it needs the extra lift to read against the background.
     this.inkA = this.ink[0] + this.ink[1] + this.ink[2] > 380 ? 1 : .62;
+    // City names are text, so they take the page's faint-text alpha (4.5:1 on
+    // the page in both themes) rather than the damped line weight above.
+    const faint = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ink-faint'));
+    this.labelA = Number.isFinite(faint) ? faint : .5;
   }
 
   /** Great-circle arcs between consecutive route stops (slerp, slight lift). */
@@ -413,7 +417,7 @@ export class GlobeRenderer {
         ctx.beginPath(); ctx.arc(sx, sy, ((isHot ? 10 : 8) + pulse * 2) * this.k, 0, 7); ctx.stroke();
       }
       if (isHot) ctx.font = Math.round(this.fs * 1.16) + 'px JetBrains Mono, monospace';
-      ctx.fillStyle = isMuc || isHot ? `rgb(${SOFT})` : `rgba(${INKC},${.5 * ia})`;
+      ctx.fillStyle = isMuc || isHot ? `rgb(${SOFT})` : `rgba(${INKC},${this.labelA})`;
       ctx.fillText(city.n, sx + city.ox * this.k, sy + city.oy * this.k);
       if (isHot) ctx.font = this.fs + 'px JetBrains Mono, monospace';
     });

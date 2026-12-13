@@ -5,7 +5,7 @@ traffic-light dots; on a leaf they sit at the left of the row. Either way they
 render at 15×15, greyscale, and colourize when you hover the block they're in
 — leaves included, since they carry `.jos-card` for exactly that.
 
-The page loads PNGs, rendered from the SVG sources in `src/` (see below).
+The page loads the SVGs in this folder, rebuilt from the traced sources in `src/` (see below).
 Filenames are referenced directly in `index.html`, so they must match:
 
 | source in `src/`          | where                          | have it? |
@@ -27,27 +27,23 @@ Filenames are referenced directly in `index.html`, so they must match:
 
 No logo by choice: `manhattan.nyc`, `Hockey`, `hongkong.sar`, `Sports`, `Music`, `Boarding`, `sites.bu.edu/boas`, `tellura.pub`, `tke.dodgeball`.
 
-## How the PNGs are made
+## How the SVGs are made
 
-The sources in `src/` are auto-traced SVGs — 2.1 MB in all, thousands of path
-nodes for detail invisible at 15px. The page doesn't load them. It loads
-`NAME.png`, `NAME@2x.png`, `NAME@3x.png` and `NAME@4x.png` (55 KB for all
-fourteen), and `<photo-slot hidpi="4">` picks the one for the screen's
-density. To add or change a logo, put its SVG in `src/` and run
+The sources in `src/` are auto-traced: 2.1 MB in all, up to 17,000 tiny
+curves in one 15px mark. The page loads the files in this folder instead —
+the same shapes, flattened and simplified to within 1/1000 of each logo's
+size, rounded, and with neighbouring paths of one colour merged: about
+200 KB, 72 KB as served. They are still vectors, so they stay sharp at any
+position and zoom (a PNG went soft wherever a card landed on a fractional
+pixel). To add or change a logo, put its SVG in `src/` and run
 
 ```
-node tools/logos.mjs NAME
+python3 tools/logos.py NAME
 ```
 
-which screenshots the SVG exactly as the page draws it (a 15px box,
-`object-fit: contain`) at each density, using the installed Chrome. Then
-point the card's `<photo-slot hidpi="4" src="./assets/logos/NAME.png">` at
-it.
-
-Where a logo lands on whole pixels the PNG shows what the SVG showed. Where
-a card lands on a fractional pixel — on phones, and between 1100 and 1260px
-where the timeline is scaled — the browser resamples the PNG, so a fine mark
-(the UCC crest, Camp Arowhon) reads a touch softer than the SVG did. That is
-the cost of 55 KB instead of 575 KB; a clean vector source per mark (the
-organisation's own SVG, not a trace) would remove it, and a small one could
-then be served as SVG again.
+then point the card's `<photo-slot src="./assets/logos/NAME.svg">` at it.
+Checked against the traces in the page's 15px box at 1x–3x and at whole and
+fractional offsets: the only differences are anti-aliasing, a few percent of
+edge pixels on the most detailed marks (UCC, BU, the two BU badges, Camp
+Arowhon) by 1–3 levels on average. A clean vector source per mark, the
+organisation's own SVG rather than a trace, would be smaller still.

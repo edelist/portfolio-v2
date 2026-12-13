@@ -37,7 +37,7 @@ export const COMMANDS = {
   work:    "bu boas.lab → gm → red hat → roomform → kyrall — scroll ↓ for the flight path",
   fun:    "producing & dj'ing · rugby · guitar · learning",
   resume:  "hit the resume button in the status bar — pdf incoming",
-  contact: "jackedelist@gmail.com — socket open",
+  contact: "jack.edelist@gmail.com — socket open",
   ls:      "story/  logs/  contact/   — cd into one, or ./story",
   sudo:    "nice try.",
 };

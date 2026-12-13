@@ -29,10 +29,10 @@ js/terminal.js        terminal command table + the ./story · cd story
                       navigation targets — add commands here
 tools/photos.py       prepares hero photos and log thumbnails (see the
                       READMEs in assets/photos and assets/thumbs)
-tools/logos.mjs       renders the logo PNGs from assets/logos/src (see there)
+tools/logos.py        rebuilds the logo SVGs from assets/logos/src (see there)
 assets/photos/        your photos (see the README in there)
-assets/logos/         company / school marks: SVG sources in src/, the PNGs
-                      the page loads beside them (see the README in there)
+assets/logos/         company / school marks: traced sources in src/, the
+                      small SVGs the page loads beside them (README in there)
 assets/thumbs/        log-card thumbnails (see the README in there)
 assets/favicon.svg    THE mark — shell prompt on an accent tile; edit this one
 assets/favicon.ico    …and re-export the rasters to match (favicon-16/-32,
@@ -449,7 +449,7 @@ Every image is prepared for its job, so the transfer stays small:
 | ------ | --------- | --- |
 | hero wall, 25 photos | 1.0 MB on phones and laptops, 1.9 MB on bigger or denser screens (from 12.9 MB of camera originals) | WebP at two sizes, `tools/photos.py`; the wall picks per screen |
 | log thumbnails, 15 | ~320 KB, only as the logs section nears the screen | WebP, `tools/photos.py --thumb`; `lazy` |
-| card logos, 14 | 55 KB (from 2.1 MB of traced SVG) | PNG at 1x–4x, `tools/logos.mjs` |
+| card logos, 14 | 72 KB gzipped (from 575 KB; 2.1 MB raw) | simplified SVG, `tools/logos.py` — still vectors, sharp at any zoom |
 | flags, favicons, social card | a few KB | SVG / small PNG, as they were |
 
 ## Reduced motion
@@ -534,6 +534,13 @@ paint — no dark flash on a light-mode reload. It prefers a saved choice, then
 the OS setting, then dark, and keeps following the OS until the visitor picks
 a side with the status-bar toggle. The browser's toolbar colour follows the
 theme too (it sets both `<meta name="theme-color">` tags to the active one).
+
+Secondary text never drops below 4.5:1 contrast (WCAG AA) in either theme:
+its greys are three alpha levels over `--ink` — `--ink-faint`, `--ink-quiet`,
+`--ink-soft` — and the card dates use `--accent-date`, each set per theme to
+the lowest value that passes on the page and on the panels (dark ink on a
+light page needs more weight). Use those tokens for new secondary text rather
+than a raw alpha. Card body text (.68) and brighter already pass.
 
 To reskin, edit those two token blocks and nothing else (and the two
 `theme-color` values in `<head>`, which are the two `--bg`s).
