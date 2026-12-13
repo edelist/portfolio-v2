@@ -30,7 +30,7 @@ at the correct size, so a replacement can land whenever.
 
 **They load lazily** (`lazy` on each `<photo-slot>`): the browser fetches a
 thumbnail only as the logs section nears the screen, so the first visit
-doesn't spend ~320KB on images far below the fold. Keep `lazy` on new
+doesn't spend ~330KB on images far below the fold. Keep `lazy` on new
 thumbnails — and never put it on a logo (see `js/photo-slot.js`).
 
 ## How these were normalised
@@ -50,7 +50,7 @@ kinds of picture (and are now WebP — see "If you replace one"):
 
 The letterbox colour is sampled from each source's own corners, so it's
 invisible where the source already had a flat margin — white behind the
-diagrams, black behind the Roomform logo, the BASH card's own charcoal.
+diagrams, black behind the Roomform logo.
 
 **Transparent sources are flattened onto white, never onto the panel.** Five
 of them (`alu`, `filesystem`, `threads`, `sevenseg`, `audio-style-transfer`)
@@ -74,11 +74,7 @@ colour profile kept. **It must survive being desaturated** — the pane sits at
 `grayscale(.55)` / 82% opacity until you hover the card, so an image that
 reads only through its colour will look dead at rest.
 
-## Two things worth knowing
-
-**`unix-shell.webp` is 267×167** — smaller than the 379px box it renders in,
-so it is visibly soft, and worse on a hidpi screen. It's the only one below
-1×. A larger source would fix it.
+## Worth knowing
 
 **Six are stock logos rather than artefacts of the work**: `ansible-wrangler`
 (the Ansible mark), `filesystem` and `threads` (generic icons), `unix-shell`
