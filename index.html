@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -87,42 +87,13 @@
      <helmet> (which the runtime injects later) — otherwise a light-mode
      visitor gets a dark flash on every load -->
 <script src="./js/theme.js"></script>
-<!-- Serve React from this repo instead of unpkg.com.
-     The whole page is rendered by the runtime below, which hard-fails
-     ("window.React is not available yet") if React doesn't load — so an
-     unpkg outage, a corporate network that blocks public CDNs, or a region
-     that can't reach it served a blank page, not a degraded one. That is a
-     bad failure mode for the one link you hand to a recruiter.
-
-     window.__resources is the runtime's own documented override hook: it
-     maps a CDN URL to a local one and is consulted before the CDN is used
-     (see cdnScriptFor in js/support.js). So this needs NO edit to
-     support.js, which is generated and marked do-not-edit.
-
-     js/vendor/*.js are the byte-identical unpkg files — each was verified
-     against the SRI hash support.js pins before being committed. If you
-     ever change the pinned React version there, re-download to match.
-     Babel is deliberately not vendored: it is ~3MB and only fetched for
-     jsx x-imports, which this page has none of. -->
-<script>
-  window.__resources = {
-    "https://unpkg.com/react@18.3.1/umd/react.production.min.js":
-      "./js/vendor/react.production.min.js",
-    "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js":
-      "./js/vendor/react-dom.production.min.js"
-  };
-</script>
-<!-- rendering runtime — do not edit -->
-<script src="./js/support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet data-dc-atomics>
+<!-- The page script and the two modules it imports start downloading now,
+     in parallel with the HTML, instead of when the parser reaches them. -->
+<link rel="modulepreload" href="./js/page.js">
+<link rel="modulepreload" href="./js/terminal.js">
+<link rel="modulepreload" href="./js/globe.js">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./assets/font-awesome/css/font-awesome.min.css">
-<script src="./js/photos.js"></script>
-<script src="./js/photo-slot.js"></script>
-<script src="./js/mosaic.js"></script>
 <style>
 /* ── theme tokens ───────────────────────────────────────────────────────
    Every colour in this page goes through these, so the light/dark switch
@@ -397,35 +368,57 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
   .jos-bar nav{gap:8px!important}
   .jos-caret{display:none}
 }
+
+/* hover states — the four hover colours the markup uses, one class each.
+   !important because the base colour sits in each element's inline style. */
+.hv-accent:hover{color:var(--accent)!important}
+.hv-tint:hover{background:rgba(var(--accent-rgb),.12)!important}
+.hv-edge:hover{border-color:rgba(var(--accent-rgb),.55)!important}
+.hv-edge-now:hover{border-color:rgba(var(--accent-rgb),.7)!important}
+html,body{height:100%}
+@media print{
+  @page{margin:.5cm}
+  figure,table{break-inside:avoid}
+  *,*::before,*::after{print-color-adjust:exact;-webkit-print-color-adjust:exact;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+    animation-delay:-99s!important;animation-duration:.001s!important;
+    animation-iteration-count:1!important;animation-fill-mode:both!important;
+    animation-play-state:running!important;transition-duration:0s!important}
+}
 </style>
-</helmet>
+<!-- the custom elements and the photo list: deferred, so they never hold up
+     first paint; they run in this order, before js/page.js -->
+<script defer src="./js/photos.js"></script>
+<script defer src="./js/photo-slot.js"></script>
+<script defer src="./js/mosaic.js"></script>
+</head>
+<body>
 <div style="overflow-x:hidden;position:relative">
-<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#08090c"></rect><circle cx="50" cy="50" r="22" fill="none" stroke="#79b0ff" stroke-width="2"></circle><ellipse cx="50" cy="50" rx="10" ry="22" fill="none" stroke="#79b0ff" stroke-width="1.5" opacity=".6"></ellipse><ellipse cx="50" cy="50" rx="22" ry="8" fill="none" stroke="#79b0ff" stroke-width="1.5" opacity=".6"></ellipse></svg></template>
-<div ref="{{ glowRef }}" style="position:fixed;top:0;left:0;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(var(--accent-rgb),.09),transparent 65%);pointer-events:none;z-index:1;will-change:transform"></div>
+<div data-ref="glow" style="display:none;position:fixed;top:0;left:0;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(var(--accent-rgb),.09),transparent 65%);pointer-events:none;z-index:1;will-change:transform"></div>
 
 <!-- status bar — fixed OS chrome: brand · nav · Munich clock -->
 <div data-screen-label="Status bar" class="jos-bar" style="position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:center;gap:22px;padding:9px 22px;background:rgba(var(--shade-rgb),.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(var(--hair-rgb),.07);font-family:'JetBrains Mono',monospace;font-size:12px">
   <span style="display:flex;gap:8px;align-items:baseline"><span style="color:var(--accent);font-weight:500">~/jack</span><span class="jos-ver" style="color:rgba(var(--ink-rgb),.4)">v2</span><span class="jos-caret" style="color:var(--accent);animation:josBlink 1.1s steps(1) infinite">▌</span></span>
   <nav style="display:flex;gap:18px">
     <!-- onClick={{ nav }} intercepts the jump and eases there instead (see glideTo) -->
-    <a data-hot href="#story" onClick="{{ nav }}" style="color:rgba(var(--ink-rgb),.7)" style-hover="color:var(--accent)">./story</a>
-    <a data-hot href="#logs" onClick="{{ nav }}" style="color:rgba(var(--ink-rgb),.7)" style-hover="color:var(--accent)">./logs</a>
-    <a data-hot href="#contact" onClick="{{ nav }}" style="color:rgba(var(--ink-rgb),.7)" style-hover="color:var(--accent)">./contact</a>
+    <a class="hv-accent" data-hot href="#story" data-action="nav" style="color:rgba(var(--ink-rgb),.7)">./story</a>
+    <a class="hv-accent" data-hot href="#logs" data-action="nav" style="color:rgba(var(--ink-rgb),.7)">./logs</a>
+    <a class="hv-accent" data-hot href="#contact" data-action="nav" style="color:rgba(var(--ink-rgb),.7)">./contact</a>
     <!-- resume — Google Drive DIRECT-DOWNLOAD form (uc?export=download&id=FILE_ID).
          The /view?usp=sharing link Drive gives you opens its preview page
          instead of downloading. No target="_blank": a download navigation
          would leave an empty tab behind. The `download` attribute cannot
          help here — it is ignored cross-origin. Update BOTH copies (status
          bar + contact section) if the file changes. -->
-    <a data-hot href="https://drive.google.com/uc?export=download&amp;id=1S3oLDxYHcvbm6HCQfO0tpHxvO27hvsWp" style="display:flex;align-items:center;gap:7px;color:var(--accent);border:1px solid rgba(var(--accent-rgb),.35);border-radius:6px;padding:2px 10px;margin:-4px 0" style-hover="background:rgba(var(--accent-rgb),.12)"><i class="fa fa-download"></i><span class="jos-lbl">resume</span></a>
+    <a class="hv-tint" data-hot href="https://drive.google.com/uc?export=download&amp;id=1S3oLDxYHcvbm6HCQfO0tpHxvO27hvsWp" style="display:flex;align-items:center;gap:7px;color:var(--accent);border:1px solid rgba(var(--accent-rgb),.35);border-radius:6px;padding:2px 10px;margin:-4px 0"><i class="fa fa-download"></i><span class="jos-lbl">resume</span></a>
   </nav>
   <span style="margin-left:auto;display:flex;align-items:center;gap:12px">
     <span class="jos-next" style="color:rgba(var(--ink-rgb),.45)">MUNICH 48.1372°N 11.5756°E</span>
     <!-- light/dark. Both faces are in the DOM and CSS shows the one matching
          [data-theme] on <html>, so the button always advertises the mode it
          would switch you TO and can never fall out of sync with the page. -->
-    <button data-hot class="jos-theme" onClick="{{ toggleTheme }}" title="Switch theme" aria-label="Switch colour theme"><span class="jos-when-dark"><i class="fa fa-sun-o"></i>light</span><span class="jos-when-light"><i class="fa fa-moon-o"></i>dark</span></button>
-    <span style="color:var(--accent)">{{ clock }}</span>
+    <button data-hot class="jos-theme" data-action="theme" title="Switch theme" aria-label="Switch colour theme"><span class="jos-when-dark"><i class="fa fa-sun-o"></i>light</span><span class="jos-when-light"><i class="fa fa-moon-o"></i>dark</span></button>
+    <span data-ref="clock" style="color:var(--accent)">--:--:--</span>
   </span>
 </div>
 
@@ -434,13 +427,13 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
      globe is competing with. layoutHero() gives the globe whatever the rest
      of this column doesn't use, so trimming the chrome on a short screen is
      what keeps the globe large instead of everything shrinking together. -->
-<section data-screen-label="Hero" ref="{{ heroRef }}" style="min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(7px,1.3vh,13px);padding:clamp(36px,5.2vh,56px) 0 clamp(12px,2vh,22px);position:relative;overflow:hidden;z-index:2">
+<section data-screen-label="Hero" data-ref="hero" style="min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(7px,1.3vh,13px);padding:clamp(36px,5.2vh,56px) 0 clamp(12px,2vh,22px);position:relative;overflow:hidden;z-index:2">
   <!-- photo mosaic — border-to-border wall behind everything (js/mosaic.js).
        Tiles slowly crossfade through the pool in js/photos.js while a light
        front sweeps across the grid; the cursor lights tiles the same way.
        Read-only: there is no upload path here, for you or for a visitor —
        photos are files in assets/photos/. -->
-  <photo-mosaic ref="{{ mosaicRef }}" cols="7" rows="4" style="position:absolute;inset:0;z-index:0"></photo-mosaic>
+  <photo-mosaic data-ref="mosaic" cols="7" rows="4" style="position:absolute;inset:0;z-index:0"></photo-mosaic>
   <!-- center fade so the mosaic never fights the globe/terminal -->
   <div style="position:absolute;inset:0;background:radial-gradient(ellipse 62% 58% at 50% 48%,rgba(var(--shade-rgb),.94),rgba(var(--shade-rgb),.55) 62%,rgba(var(--shade-rgb),.15));pointer-events:none;z-index:1"></div>
   <h1 style="position:relative;z-index:2;margin:0;font-size:clamp(30px,8.6vw,56px);font-weight:700;letter-spacing:-.035em;line-height:1;text-align:center">Jack Edelist</h1>
@@ -449,49 +442,71 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
        backing store, and resizes them so the hero always fits the viewport.
        touch-action:pan-y lets a vertical swipe scroll past the globe while a
        sideways drag still spins it. -->
-  <canvas data-hot ref="{{ heroGlobeRef }}" style="position:relative;z-index:2;display:block;touch-action:pan-y"></canvas>
-  <sc-if value="{{ hasFocus }}" hint-placeholder-val="{{ false }}">
+  <canvas data-hot data-ref="globe" style="position:relative;z-index:2;display:block;touch-action:pan-y"></canvas>
+  <template data-ref="hud">
     <div class="jos-card jos-hud" style="position:absolute;left:50%;top:36%;margin-left:255px;z-index:3;width:212px;background:rgba(var(--panel-rgb),.96);border:1px solid rgba(var(--accent-rgb),.4);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;text-align:left;font-family:'JetBrains Mono',monospace">
-      <span style="font-size:15px;color:var(--accent);font-weight:500">{{ focusName }}</span>
-      <span style="font-size:11px;color:rgba(var(--ink-rgb),.65);line-height:1.5">{{ focusDesc }}</span>
-      <a data-hot data-center href="{{ focusHref }}" onClick="{{ nav }}" style="font-size:11px">open chapter ↓</a>
-      <span data-hot onClick="{{ releaseFocus }}" style="font-size:10px;color:rgba(var(--ink-rgb),.4)">esc · release</span>
+      <span style="font-size:15px;color:var(--accent);font-weight:500" data-slot="name"></span>
+      <span style="font-size:11px;color:rgba(var(--ink-rgb),.65);line-height:1.5" data-slot="desc"></span>
+      <a data-hot data-center href="#story" data-action="nav" style="font-size:11px">open chapter ↓</a>
+      <span data-hot data-action="release" style="font-size:10px;color:rgba(var(--ink-rgb),.4)">esc · release</span>
     </div>
-  </sc-if>
-  <div class="jos-card" data-hot onClick="{{ termClick }}" style="position:relative;z-index:2;width:min(600px,92vw);box-sizing:border-box;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.12);border-radius:10px;overflow:hidden;font-family:'JetBrains Mono',monospace;font-size:12.5px;text-align:left">
+  </template>
+  <div class="jos-card" data-hot data-action="term-focus" style="position:relative;z-index:2;width:min(600px,92vw);box-sizing:border-box;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.12);border-radius:10px;overflow:hidden;font-family:'JetBrains Mono',monospace;font-size:12.5px;text-align:left">
     <div style="display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07);background:rgba(var(--hair-rgb),.03)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span style="font-size:11px;color:rgba(var(--ink-rgb),.5)">jack@edelist:~</span></div>
-    <div style="padding:6px 14px 7px;display:flex;flex-direction:column;gap:1px">
-      <sc-for list="{{ termLines }}" as="ln" hint-placeholder-count="1">
-        <div class="{{ ln.cls }}" style="line-height:1.5">{{ ln.text }}</div>
-      </sc-for>
-      <div style="display:flex;gap:8px;align-items:center;padding-top:2px"><span style="color:var(--accent)">$</span><input ref="{{ termInRef }}" onKeyDown="{{ termKey }}" aria-label="Shell command input" placeholder="try: where · next · help" style="flex:1;background:transparent;border:none;outline:none;color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:12.5px;caret-color:var(--accent)"></div>
+    <div data-ref="termLines" style="padding:6px 14px 7px;display:flex;flex-direction:column;gap:1px">
+      <div class="jos-echo" style="line-height:1.5">~/jack shell — try 'help'</div>
+      <div style="display:flex;gap:8px;align-items:center;padding-top:2px"><span style="color:var(--accent)">$</span><input data-ref="termIn" aria-label="Shell command input" placeholder="try: where · next · help" style="flex:1;background:transparent;border:none;outline:none;color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:12.5px;caret-color:var(--accent)"></div>
     </div>
   </div>
   <div style="position:relative;z-index:2;display:flex;justify-content:center;gap:26px;font-size:18px">
-    <a aria-label="LinkedIn — @jack-edelist" data-hot href="https://www.linkedin.com/in/jack-edelist" target="_blank" rel="noopener noreferrer" style="color:rgba(var(--ink-rgb),.75)" style-hover="color:var(--accent)"><i class="fa fa-linkedin"></i></a>
-    <a aria-label="GitHub — @edelist" data-hot href="https://www.github.com/edelist" target="_blank" rel="noopener noreferrer" style="color:rgba(var(--ink-rgb),.75)" style-hover="color:var(--accent)"><i class="fa fa-github"></i></a>
-    <a aria-label="Instagram — @_edelist" data-hot href="https://www.instagram.com/_edelist" target="_blank" rel="noopener noreferrer" style="color:rgba(var(--ink-rgb),.75)" style-hover="color:var(--accent)"><i class="fa fa-instagram"></i></a>
-    <a data-hot href="https://x.com/JackEdelist" target="_blank" rel="noopener noreferrer" aria-label="X — @JackEdelist" style="color:rgba(var(--ink-rgb),.75);display:flex;align-items:center" style-hover="color:var(--accent)"><svg viewBox="0 0 24 24" width=".86em" height=".86em" fill="currentColor" aria-hidden="true" style="display:block"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+    <a class="hv-accent" aria-label="LinkedIn — @jack-edelist" data-hot href="https://www.linkedin.com/in/jack-edelist" target="_blank" rel="noopener noreferrer" style="color:rgba(var(--ink-rgb),.75)"><i class="fa fa-linkedin"></i></a>
+    <a class="hv-accent" aria-label="GitHub — @edelist" data-hot href="https://www.github.com/edelist" target="_blank" rel="noopener noreferrer" style="color:rgba(var(--ink-rgb),.75)"><i class="fa fa-github"></i></a>
+    <a class="hv-accent" aria-label="Instagram — @_edelist" data-hot href="https://www.instagram.com/_edelist" target="_blank" rel="noopener noreferrer" style="color:rgba(var(--ink-rgb),.75)"><i class="fa fa-instagram"></i></a>
+    <a class="hv-accent" data-hot href="https://x.com/JackEdelist" target="_blank" rel="noopener noreferrer" aria-label="X — @JackEdelist" style="color:rgba(var(--ink-rgb),.75);display:flex;align-items:center"><svg viewBox="0 0 24 24" width=".86em" height=".86em" fill="currentColor" aria-hidden="true" style="display:block"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
   </div>
   <div style="position:relative;z-index:2;display:flex;align-items:center;gap:34px;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.45)">
     <span style="display:flex;align-items:center;gap:9px"><i class="fa fa-arrows-h" style="font-size:14px;color:rgba(var(--accent-rgb),.75);animation:josDrag 2.2s ease-in-out infinite"></i>globe</span>
     <span style="display:flex;align-items:center;gap:9px"><i class="fa fa-angle-double-down" style="font-size:14px;color:rgba(var(--accent-rgb),.75);animation:josPulse 2s ease-in-out infinite"></i>fly</span>
   </div>
 </section>
+<!-- Runs before first paint, right after the hero it measures: sets the
+     Munich clock and fits the hero to the viewport (the globe gets whatever
+     the rest of the column doesn't use), so nothing jumps when the globe's
+     module arrives. js/page.js calls both again: the clock every second,
+     the fit on resize and once webfonts land. -->
+<script>
+window.jackClock = function () {
+  return new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour12: true });
+};
+window.jackFitHero = function (setSize) {
+  var hero = document.querySelector('[data-ref="hero"]'), cv = document.querySelector('[data-ref="globe"]');
+  // before the globe exists its canvas is sized by CSS alone; after, by the globe (retina backing store too)
+  setSize = setSize || function (s) { s = Math.max(120, Math.round(s)); cv.style.width = cv.style.height = s + 'px'; };
+  var minH = hero.style.minHeight;
+  hero.style.minHeight = '0';             // the 100vh floor would hide the overflow
+  setSize(120);                           // collapse to the floor, not to zero,
+  var rest = hero.scrollHeight - 120;     // then subtract it back out
+  hero.style.minHeight = minH;
+  var room = innerHeight - rest - 10;     // 10px so the shell border clears the fold
+  setSize(Math.min(520, innerWidth * .86, room));
+};
+document.querySelector('[data-ref="clock"]').textContent = jackClock();
+jackFitHero();
+</script>
 
 <!-- flight path — reverse-chronological timeline.
      Geometry lives in the SVG (viewBox 1200×1800): the dashed ghost route, a lit copy that
      draws on scroll, and 8 node circles. Cards, labels and photo frames are absolutely
      positioned divs in the same 1200px coordinate space. To add a stop: extend the path,
      add a node circle + nodeRefN, a card div, and the node's [x,y] in the pts list below. -->
-<section id="story" data-screen-label="Flight path" ref="{{ storyRef }}" style="position:relative;z-index:2;padding-top:30px">
+<section id="story" data-screen-label="Flight path" data-ref="story" style="position:relative;z-index:2;padding-top:30px">
   <div class="jos-wide" style="width:1200px;margin:0 auto 6px">
     <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:.08em">// flight_path — 2003 → now</span>
   </div>
-  <div class="jos-stage" ref="{{ stageRef }}" style="width:1200px;height:2130px;margin:0 auto;position:relative">
+  <div class="jos-stage" data-ref="stage" style="width:1200px;height:2130px;margin:0 auto;position:relative">
     <svg width="1200" height="2070" viewBox="0 0 1200 2070" style="position:absolute;top:0;left:0">
       <path d="M150,120 C400,180 650,230 820,340 C990,450 420,470 250,560 C90,650 660,690 830,740 C1000,850 420,860 250,920 C90,990 660,1030 830,1100 C990,1205 430,1260 270,1360 C120,1455 640,1500 800,1600 C950,1695 460,1740 300,1830 C160,1910 720,1930 900,1990" style="fill:none;stroke:rgba(var(--hair-rgb),.1);stroke-width:1.5;stroke-dasharray:4 7"></path>
-      <path ref="{{ pathRef }}" d="M150,120 C400,180 650,230 820,340 C990,450 420,470 250,560 C90,650 660,690 830,740 C1000,850 420,860 250,920 C90,990 660,1030 830,1100 C990,1205 430,1260 270,1360 C120,1455 640,1500 800,1600 C950,1695 460,1740 300,1830 C160,1910 720,1930 900,1990" style="fill:none;stroke:var(--accent);stroke-width:1.5"></path>
+      <path data-ref="path" d="M150,120 C400,180 650,230 820,340 C990,450 420,470 250,560 C90,650 660,690 830,740 C1000,850 420,860 250,920 C90,990 660,1030 830,1100 C990,1205 430,1260 270,1360 C120,1455 640,1500 800,1600 C950,1695 460,1740 300,1830 C160,1910 720,1930 900,1990" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:0 99999"></path>
       <line x1="270" y1="1360" x2="730" y2="1285" style="stroke:rgba(var(--accent-rgb),.25);stroke-width:1"></line>
       <line x1="270" y1="1360" x2="730" y2="1400" style="stroke:rgba(var(--accent-rgb),.25);stroke-width:1"></line>
       <line x1="270" y1="1360" x2="950" y2="1400" style="stroke:rgba(var(--accent-rgb),.25);stroke-width:1"></line>
@@ -504,16 +519,16 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
       <line x1="830" y1="740" x2="845" y2="890" style="stroke:rgba(var(--accent-rgb),.25);stroke-width:1"></line>
       <line x1="830" y1="740" x2="880" y2="996" style="stroke:rgba(var(--accent-rgb),.25);stroke-width:1"></line>
       <line x1="830" y1="740" x2="880" y2="1056" style="stroke:rgba(var(--accent-rgb),.25);stroke-width:1"></line>
-      <circle ref="{{ nodeRef0 }}" cx="150" cy="120" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef1 }}" cx="820" cy="340" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef2 }}" cx="250" cy="560" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef3 }}" cx="830" cy="1100" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef4 }}" cx="270" cy="1360" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef5 }}" cx="800" cy="1600" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef6 }}" cx="300" cy="1830" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef7 }}" cx="900" cy="1990" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <circle ref="{{ nodeRef8 }}" cx="830" cy="740" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
-      <g ref="{{ travelerRef }}" transform="translate(150,120)"><circle r="9" style="fill:none;stroke:rgba(var(--accent-rgb),.45);stroke-width:1"></circle><circle r="4" style="fill:var(--accent)"></circle></g>
+      <circle data-ref="node0" cx="150" cy="120" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node1" cx="820" cy="340" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node2" cx="250" cy="560" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node3" cx="830" cy="1100" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node4" cx="270" cy="1360" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node5" cx="800" cy="1600" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node6" cx="300" cy="1830" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node7" cx="900" cy="1990" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <circle data-ref="node8" cx="830" cy="740" r="5" style="fill:var(--node);stroke:rgba(var(--hair-rgb),.3);stroke-width:1.5;transition:fill .3s,stroke .3s"></circle>
+      <g data-ref="traveler" transform="translate(150,120)"><circle r="9" style="fill:none;stroke:rgba(var(--accent-rgb),.45);stroke-width:1"></circle><circle r="4" style="fill:var(--accent)"></circle></g>
     </svg>
     <!-- City labels. Position is a rule, not seven hand-tuned offsets:
          left:  node x ± 30   top: node y   (see .jos-city in the stylesheet)
@@ -532,69 +547,69 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
     <span class="jos-city jos-city--l" style="left:270px;top:1830px"><span class="jos-flag"><photo-slot src="./assets/flags/hk.svg" fit="contain" radius="1" label=""></photo-slot></span>HONG KONG</span>
     <span class="jos-city jos-city--r" style="left:930px;top:1990px"><span class="jos-flag"><photo-slot src="./assets/flags/us.svg" fit="contain" radius="1" label=""></photo-slot></span>NEW YORK</span>
 
-    <div data-m="21" class="jos-card" id="stop-nyc" data-fly="1" data-hot style="position:absolute;left:600px;top:1930px;width:270px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
+    <div data-m="21" class="jos-card hv-edge" id="stop-nyc" data-fly="1" data-hot style="position:absolute;left:600px;top:1930px;width:270px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
       <div style="display:flex;align-items:center;gap:8px;padding:8px 12px"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-win-t" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">manhattan.nyc</span><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">2003</span></div>
       <p style="margin:0;padding:0 14px 12px;font-size:13px;line-height:1.5;color:rgba(var(--ink-rgb),.68)">Born in New York City.</p>
     </div>
 
-    <div data-m="20" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:60px;top:1890px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span><span class="jos-leaf-n">Hockey</span><span class="jos-leaf-s">Hong Kong National Team</span></span></div>
-    <div data-m="19" class="jos-card" id="stop-hkg" data-fly="1" data-hot style="position:absolute;left:360px;top:1762px;width:320px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
+    <div data-m="20" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:60px;top:1890px"><span><span class="jos-leaf-n">Hockey</span><span class="jos-leaf-s">Hong Kong National Team</span></span></div>
+    <div data-m="19" class="jos-card hv-edge" id="stop-hkg" data-fly="1" data-hot style="position:absolute;left:360px;top:1762px;width:320px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
       <div style="display:flex;align-items:center;gap:8px;padding:8px 12px"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-win-t" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">hongkong.sar</span><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">2003–2017</span></div>
       <p style="margin:0;padding:0 14px 12px;font-size:13px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Grew up in Hong Kong.</p>
     </div>
 
-    <div data-m="11" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:730px;top:1375px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span class="jos-logo"><photo-slot quiet src="./assets/logos/bu-rugby.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://www.instagram.com/bumensrugby" target="_blank" rel="noopener noreferrer">Men's Rugby</a><span class="jos-leaf-s">captain · fly half</span></span></div>
-    <div data-m="12" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:950px;top:1375px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span class="jos-logo"><photo-slot quiet src="./assets/logos/bu-pep-band.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://www.instagram.com/buband" target="_blank" rel="noopener noreferrer">Pep Band</a><span class="jos-leaf-s">lead guitar</span></span></div>
-    <div data-m="13" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:730px;top:1435px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span class="jos-logo"><photo-slot quiet src="./assets/logos/tke.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://www.instagram.com/tkesbu" target="_blank" rel="noopener noreferrer">Tau Kappa Epsilon</a><span class="jos-leaf-s">brotherhood · philanthropy</span></span></div>
-    <div data-m="16" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:900px;top:1715px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span><span class="jos-leaf-n">Sports</span><span class="jos-leaf-s">varsity football · jv hockey · varsity rugby</span></span></div>
-    <div data-m="17" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:900px;top:1775px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span><span class="jos-leaf-n">Music</span><span class="jos-leaf-s">senior jazz ensemble · musical theatre · rock band president</span></span></div>
-    <div data-m="15" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:900px;top:1655px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span class="jos-logo"><photo-slot quiet src="./assets/logos/camp-arowhon.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://camparowhon.com" target="_blank" rel="noopener noreferrer">Camp Arowhon</a><span class="jos-leaf-s">head guitar instructor</span></span></div>
-    <div data-m="18" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:900px;top:1835px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span><span class="jos-leaf-n">Boarding</span><span class="jos-leaf-s">newsletter writer · admissions rep</span></span></div>
-    <div data-m="14" class="jos-card" id="stop-yyz" data-fly="1" data-hot style="position:absolute;left:450px;top:1532px;width:330px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/upper-canada-college.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://www.ucc.on.ca" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">ucc.on.ca</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">2017–2021</span></div>
+    <div data-m="11" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:730px;top:1375px"><span class="jos-logo"><photo-slot quiet src="./assets/logos/bu-rugby.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://www.instagram.com/bumensrugby" target="_blank" rel="noopener noreferrer">Men's Rugby</a><span class="jos-leaf-s">captain · fly half</span></span></div>
+    <div data-m="12" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:950px;top:1375px"><span class="jos-logo"><photo-slot quiet src="./assets/logos/bu-pep-band.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://www.instagram.com/buband" target="_blank" rel="noopener noreferrer">Pep Band</a><span class="jos-leaf-s">lead guitar</span></span></div>
+    <div data-m="13" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:730px;top:1435px"><span class="jos-logo"><photo-slot quiet src="./assets/logos/tke.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://www.instagram.com/tkesbu" target="_blank" rel="noopener noreferrer">Tau Kappa Epsilon</a><span class="jos-leaf-s">brotherhood · philanthropy</span></span></div>
+    <div data-m="16" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:900px;top:1715px"><span><span class="jos-leaf-n">Sports</span><span class="jos-leaf-s">varsity football · jv hockey · varsity rugby</span></span></div>
+    <div data-m="17" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:900px;top:1775px"><span><span class="jos-leaf-n">Music</span><span class="jos-leaf-s">senior jazz ensemble · musical theatre · rock band president</span></span></div>
+    <div data-m="15" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:900px;top:1655px"><span class="jos-logo"><photo-slot quiet src="./assets/logos/camp-arowhon.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://camparowhon.com" target="_blank" rel="noopener noreferrer">Camp Arowhon</a><span class="jos-leaf-s">head guitar instructor</span></span></div>
+    <div data-m="18" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:900px;top:1835px"><span><span class="jos-leaf-n">Boarding</span><span class="jos-leaf-s">newsletter writer · admissions rep</span></span></div>
+    <div data-m="14" class="jos-card hv-edge" id="stop-yyz" data-fly="1" data-hot style="position:absolute;left:450px;top:1532px;width:330px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/upper-canada-college.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://www.ucc.on.ca" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">ucc.on.ca</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">2017–2021</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">IB Diploma Programme</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Upper Canada College</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68)"></p>41 points · 4.4/4.0 · 96.3%</div>
     </div>
 
-    <div data-m="9" class="jos-card" id="stop-bos" data-fly="1" data-hot style="position:absolute;left:330px;top:1270px;width:380px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/boston-university.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://www.bu.edu" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">bu.edu</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">2021–2025</span></div>
+    <div data-m="9" class="jos-card hv-edge" id="stop-bos" data-fly="1" data-hot style="position:absolute;left:330px;top:1270px;width:380px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/boston-university.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://www.bu.edu" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">bu.edu</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">2021–2025</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">BS Computer Engineering, ML concentration</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Boston University</span></div>
     </div>
 
-    <div data-m="10" class="jos-card" id="stop-boas" data-fly="1" data-hot style="position:absolute;left:730px;top:1215px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><a class="jos-win-t" data-hot href="https://sites.bu.edu/boas" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">sites.bu.edu/boas</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Sep 2022 – Sep 2024</span></div>
+    <div data-m="10" class="jos-card hv-edge" id="stop-boas" data-fly="1" data-hot style="position:absolute;left:730px;top:1215px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><a class="jos-win-t hv-accent" data-hot href="https://sites.bu.edu/boas" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">sites.bu.edu/boas</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Sep 2022 – Sep 2024</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">Undergraduate Researcher</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Bio Optical & Acoustic Spectroscopy (BOAS) Lab</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Manufactured NinjaNIRS2021 helmet parts. Trained model for detecting stalls in brain capillaries.</p></div>
     </div>
 
 
-    <div data-m="4" class="jos-card" id="stop-fortune" data-fly="1" data-hot style="position:absolute;left:470px;top:670px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot quiet src="./assets/logos/fortune.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://4tune.vip" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">4tune.vip</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Aug 2024 – LIVE</span></div>
+    <div data-m="4" class="jos-card hv-edge" id="stop-fortune" data-fly="1" data-hot style="position:absolute;left:470px;top:670px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot quiet src="./assets/logos/fortune.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://4tune.vip" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">4tune.vip</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Aug 2024 – LIVE</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">Artist &amp; DJ</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Fortune</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Tech / bass project. Support: RL Grime, Will Sparks, Matroda, Jonas Blue, Valentino Khan, Hayden James, many more. 200+ shows.</p></div>
     </div>
 
-    <div data-m="5" class="jos-card" data-fly="1" data-hot style="position:absolute;left:845px;top:820px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot quiet src="./assets/logos/sonder-ground.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://www.instagram.com/sonder.ground" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">sonder.ground</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Feb 2025 – LIVE</span></div>
+    <div data-m="5" class="jos-card hv-edge" data-fly="1" data-hot style="position:absolute;left:845px;top:820px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot quiet src="./assets/logos/sonder-ground.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://www.instagram.com/sonder.ground" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">sonder.ground</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Feb 2025 – LIVE</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">Co-Founder</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Sonder Ground</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Dance music as an experience with visual art.</p></div>
     </div>
 
-    <div data-m="6" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:880px;top:975px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span class="jos-logo"><photo-slot quiet src="./assets/logos/big-night.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://bignight.com" target="_blank" rel="noopener noreferrer">Big Night Entertainment</a><span class="jos-leaf-s">resident artist</span></span></div>
-    <div data-m="7" class="jos-card jos-leaf" data-fly=".55" data-hot style="position:absolute;left:880px;top:1035px" style-hover="border-color:rgba(var(--accent-rgb),.55)"><span class="jos-logo"><photo-slot quiet src="./assets/logos/red-bull.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://redbull.com" target="_blank" rel="noopener noreferrer">Red Bull USA</a><span class="jos-leaf-s">resident dj</span></span></div>
-    <div data-m="8" class="jos-card" id="stop-dtw" data-fly="1" data-hot style="position:absolute;left:470px;top:1032px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/general-motors.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://www.gm.com" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">gm.com</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Jun–Aug 2023</span></div>
+    <div data-m="6" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:880px;top:975px"><span class="jos-logo"><photo-slot quiet src="./assets/logos/big-night.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://bignight.com" target="_blank" rel="noopener noreferrer">Big Night Entertainment</a><span class="jos-leaf-s">resident artist</span></span></div>
+    <div data-m="7" class="jos-card jos-leaf hv-edge" data-fly=".55" data-hot style="position:absolute;left:880px;top:1035px"><span class="jos-logo"><photo-slot quiet src="./assets/logos/red-bull.svg" fit="contain" radius="2" label=""></photo-slot></span><span><a class="jos-leaf-n" data-hot href="https://redbull.com" target="_blank" rel="noopener noreferrer">Red Bull USA</a><span class="jos-leaf-s">resident dj</span></span></div>
+    <div data-m="8" class="jos-card hv-edge" id="stop-dtw" data-fly="1" data-hot style="position:absolute;left:470px;top:1032px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/general-motors.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://www.gm.com" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">gm.com</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Jun–Aug 2023</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">Controller Test Engineer (Internship)</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">General Motors</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Hydrogen fuel-cell controller integration: Simulink sims, dSPACE HIL testing, CAN serial data safety verification.</p></div>
     </div>
 
-    <div data-m="3" class="jos-card" data-fly="1" data-hot style="position:absolute;left:310px;top:492px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/red-hat.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://www.redhat.com" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">redhat.com</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Sep–Dec 2024</span></div>
+    <div data-m="3" class="jos-card hv-edge" data-fly="1" data-hot style="position:absolute;left:310px;top:492px;width:340px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/red-hat.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://www.redhat.com" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">redhat.com</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Sep–Dec 2024</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">Software Engineer (Co-op)</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Red Hat</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Built Ansible Wrangler: agent for autonomous Ansible deployment via ServiceNow.</p></div>
     </div>
 
-    <div data-m="2" class="jos-card" data-fly="1" data-hot style="position:absolute;left:450px;top:275px;width:350px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.55)">
+    <div data-m="2" class="jos-card hv-edge" data-fly="1" data-hot style="position:absolute;left:450px;top:275px;width:350px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--hair-rgb),.09);border-radius:10px;overflow:hidden;transition:border-color .25s">
       <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(var(--hair-rgb),.07)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/roomform.svg" fit="contain" radius="2" label=""></photo-slot></span><span class="jos-win-t" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">roomform.ai</span><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--accent-rgb),.8)">Sep 2025 – Jul 2026</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">Co-Founder, CEO</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Roomform AI</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Generative 3D layer for furniture commerce &amp; design. Led ML, product, GTM. Interviewed at Y Combinator.</p></div>
     </div>
 
-    <div data-m="1" class="jos-card" id="stop-muc" data-fly="1" data-hot style="position:absolute;left:210px;top:62px;width:330px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--accent-rgb),.35);border-radius:10px;overflow:hidden;transition:border-color .25s" style-hover="border-color:rgba(var(--accent-rgb),.7)">
-      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(var(--accent-rgb),.06)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/kyrall.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t" data-hot href="https://kyrall.com" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)" style-hover="color:var(--accent)">kyrall.com</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">LIVE</span></div>
+    <div data-m="1" class="jos-card hv-edge-now" id="stop-muc" data-fly="1" data-hot style="position:absolute;left:210px;top:62px;width:330px;background:rgba(var(--panel-rgb),.92);border:1px solid rgba(var(--accent-rgb),.35);border-radius:10px;overflow:hidden;transition:border-color .25s">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(var(--accent-rgb),.06)"><span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#febc2e;opacity:.8"></span><span style="width:7px;height:7px;border-radius:50%;background:#28c840;opacity:.8"></span><span class="jos-logo"><photo-slot src="./assets/logos/kyrall.svg" fit="contain" radius="2" label=""></photo-slot></span><a class="jos-win-t hv-accent" data-hot href="https://kyrall.com" target="_blank" rel="noopener noreferrer" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(var(--ink-rgb),.55)">kyrall.com</a><span class="jos-win-d" style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">LIVE</span></div>
       <div style="padding:12px 14px;display:flex;flex-direction:column;gap:5px"><h3 style="margin:0;font-size:15px;font-weight:600">ML Engineer</h3><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent)">Kyrall</span><p style="margin:0;font-size:12.5px;line-height:1.5;color:rgba(var(--ink-rgb),.68);text-wrap:pretty">Generative AI for CAD &amp; manufacturing.</p></div>
     </div>
 
@@ -712,8 +727,8 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
 <!-- contact -->
 <section id="contact" data-screen-label="Contact" style="padding:110px 0 50px;text-align:center;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:18px">
   <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:.08em">// open a socket</span>
-  <a data-fly=".8" data-hot href="mailto:jackedelist@gmail.com" style="display:inline-block;font-size:clamp(19px,5.4vw,54px);font-weight:600;letter-spacing:-.02em;color:var(--ink)" style-hover="color:var(--accent)">jack.edelist@gmail.com</a>
-  <a data-fly="1" data-hot href="https://drive.google.com/uc?export=download&amp;id=1S3oLDxYHcvbm6HCQfO0tpHxvO27hvsWp" style="display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent);border:1px solid rgba(var(--accent-rgb),.35);border-radius:8px;padding:9px 18px" style-hover="background:rgba(var(--accent-rgb),.12)"><i class="fa fa-download"></i>download resume.pdf</a>
+  <a class="hv-accent" data-fly=".8" data-hot href="mailto:jackedelist@gmail.com" style="display:inline-block;font-size:clamp(19px,5.4vw,54px);font-weight:600;letter-spacing:-.02em;color:var(--ink)">jack.edelist@gmail.com</a>
+  <a class="hv-tint" data-fly="1" data-hot href="https://drive.google.com/uc?export=download&amp;id=1S3oLDxYHcvbm6HCQfO0tpHxvO27hvsWp" style="display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--accent);border:1px solid rgba(var(--accent-rgb),.35);border-radius:8px;padding:9px 18px"><i class="fa fa-download"></i>download resume.pdf</a>
   <div data-fly="1.15" style="display:flex;gap:22px;font-size:20px">
     <a aria-label="LinkedIn — @jack-edelist" data-hot href="https://www.linkedin.com/in/jack-edelist" target="_blank" rel="noopener noreferrer"><i class="fa fa-linkedin"></i></a>
     <a aria-label="GitHub — @edelist" data-hot href="https://www.github.com/edelist" target="_blank" rel="noopener noreferrer"><i class="fa fa-github"></i></a>
@@ -724,434 +739,13 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-soft)}
 </section>
 
 <!-- custom cursor layers — positioned every frame by the script -->
-<div ref="{{ dotRef }}" style="position:fixed;top:0;left:0;width:6px;height:6px;border-radius:50%;background:var(--ink);z-index:9999;pointer-events:none;will-change:transform"></div>
+<div data-ref="dot" style="display:none;position:fixed;top:0;left:0;width:6px;height:6px;border-radius:50%;background:var(--ink);z-index:9999;pointer-events:none;will-change:transform"></div>
 <!-- Sized at the ring's LARGEST (ringMax); the script only ever scales it
      DOWN from here. See the loop for why. 64/3px are deliberately integers —
      fractional layout sizes get quantized (2.85px border lands at 2.5px) —
      and the resting scale brings them back to the original 32px/1.5px. -->
-<div ref="{{ ringRef }}" style="position:fixed;top:0;left:0;width:64px;height:64px;border:3px solid rgba(var(--ink-rgb),.5);border-radius:50%;z-index:9999;pointer-events:none;will-change:transform"></div>
+<div data-ref="ring" style="display:none;position:fixed;top:0;left:0;width:64px;height:64px;border:3px solid rgba(var(--ink-rgb),.5);border-radius:50%;z-index:9999;pointer-events:none;will-change:transform"></div>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props="{&quot;customCursor&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Cursor&quot;},&quot;cursorGlow&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Cursor&quot;}}">
-class Component extends DCLogic {
-  // UI state: Munich wall clock + terminal scrollback ({ text, cls } per line;
-  // cls is jos-echo for what you typed, jos-out for the reply)
-  state = {
-    clock: '--:--:--', focus: null,
-    termLines: [{ text: "~/jack shell — try 'help'", cls: 'jos-echo' }]
-  };
-  // input that cancels an in-flight glideTo()
-  glideBreak = ['wheel', 'touchstart', 'keydown'];
-  // Cursor ring geometry. ringMax is its layout size in index.html and the
-  // size it rasterizes at; ringRest is the resting scale, so the ring reads
-  // as 32px idle and ringMax on [data-hot]. Change these together.
-  ringMax = 64;              // layout px — integer so the border isn't quantized
-  ringRest = 32 / 64;        // idle: renders as the original 32px / 1.5px ring
-  ringHot = 60.8 / 64;       // [data-hot]: the original 1.9× — still ≤ 1
-  nodes = [];   // timeline node circles, lit in updateScroll() as the route draws
-  renderVals() {
-    return {
-      clock: this.state.clock,
-      toggleTheme: () => window.jackTheme && window.jackTheme.toggle(),
-      nav: e => this.nav(e),
-      dotRef: el => this.dotEl = el, ringRef: el => this.ringEl = el, glowRef: el => this.glowEl = el,
-      pathRef: el => this.pathEl = el, travelerRef: el => this.travelerEl = el, storyRef: el => this.storyEl = el,
-      heroRef: el => this.heroEl = el, heroGlobeRef: el => this.globeEl = el,
-      mosaicRef: el => this.mosaicEl = el, stageRef: el => this.stageEl = el,
-      termLines: this.state.termLines,
-      hasFocus: !!this.state.focus,
-      focusName: this.state.focus ? this.state.focus.n : '',
-      focusDesc: this.state.focus ? this.state.focus.desc : '',
-      focusHref: this.state.focus ? this.state.focus.href : '#story',
-      releaseFocus: () => this.globe && this.globe.setFocus(null),
-      termInRef: el => this.termIn = el,
-      termClick: () => this.termIn && this.termIn.focus(),
-      termKey: e => {
-        if (e.key !== 'Enter') return;
-        const v = e.target.value.trim();
-        e.target.value = '';
-        if (v) this.runCmd(v);
-      },
-      nodeRef0: el => this.nodes[0] = el, nodeRef1: el => this.nodes[1] = el, nodeRef2: el => this.nodes[2] = el,
-      nodeRef3: el => this.nodes[3] = el, nodeRef4: el => this.nodes[4] = el, nodeRef5: el => this.nodes[5] = el,
-      nodeRef6: el => this.nodes[6] = el, nodeRef7: el => this.nodes[7] = el,
-      nodeRef8: el => this.nodes[8] = el
-    };
-  }
-  componentDidMount() {
-    // feature modules (see js/): globe rendering + terminal command table
-    // (URLs anchored to the document — imports inside the runtime resolve relative to js/ otherwise)
-    import(new URL('./js/globe.js', document.baseURI).href).then(m => {
-      this.globe = new m.GlobeRenderer(this.globeEl);
-      this.globe.onFocusChange = c => this.setState({ focus: c });   // drives the chapter HUD
-      this.layoutHero();   // the globe can only be fitted once it exists
-    });
-    import(new URL('./js/terminal.js', document.baseURI).href).then(m => { this.term = m; });
-    // custom cursor: dot / ring / background glow ease toward the pointer at different rates
-    // A coarse pointer has no resting position: parking it off-screen keeps
-    // the mosaic's cursor light and the background glow from burning a hole
-    // in the middle of the hero on a phone.
-    this.fine = !window.matchMedia || matchMedia('(pointer:fine)').matches;
-    this.mx = this.fine ? innerWidth / 2 : -1e4;
-    this.my = this.fine ? innerHeight / 2 : -1e4;
-    this.dx = this.mx; this.dy = this.my; this.rx = this.mx; this.ry = this.my;
-    this.gx = this.mx; this.gy = this.my; this.sc = this.ringRest; this.hot = false;
-    this.onMove = e => {
-      this.mx = e.clientX; this.my = e.clientY;
-      this.hot = !!(e.target && e.target.closest && e.target.closest('[data-hot]'));   // ring locks onto [data-hot]
-      if (this.globe) this.globe.pointerMove(e.clientX, e.clientY);
-    };
-    window.addEventListener('pointermove', this.onMove);
-    // A finger is a pointer that only exists while it is down. On lift there
-    // is nowhere for the cursor, the glow or the mosaic's light to be, so
-    // they are hidden and the pointer is parked off-screen — otherwise they
-    // stay burning at whatever the last touch position was.
-    this.onDown = e => {
-      if (!e || e.pointerType === 'mouse') return;
-      this.touching = true;
-      this.mx = e.clientX; this.my = e.clientY;
-      // snap the eased layers onto the finger rather than flying them in
-      this.dx = this.rx = this.gx = this.mx;
-      this.dy = this.ry = this.gy = this.my;
-      this.syncPointer();
-    };
-    this.onUp = e => {
-      if (this.globe) this.globe.endDrag();   // runs after the globe's own pointerup
-      if (!e || e.pointerType === 'mouse') return;
-      this.touching = false;
-      this.mx = -1e4; this.my = -1e4; this.hot = false;
-      if (this.globe) this.globe.pointerMove(-1e4, -1e4);
-      this.syncPointer();
-    };
-    window.addEventListener('pointerdown', this.onDown);
-    window.addEventListener('pointerup', this.onUp);
-    window.addEventListener('pointercancel', this.onUp);
-    this.onKey = e => { if (e.key === 'Escape' && this.globe) this.globe.setFocus(null); };
-    window.addEventListener('keydown', this.onKey);
-    this.onScroll = () => { this.scrollDirty = true; };
-    window.addEventListener('scroll', this.onScroll, { passive: true });
-    // one handler for both layouts; rAF-coalesced so a window drag doesn't
-    // run the hero's measure-and-fit pass on every intermediate pixel
-    this.onResize = () => {
-      if (this.resizeRaf) return;
-      this.resizeRaf = requestAnimationFrame(() => {
-        this.resizeRaf = 0;
-        this.layoutHero(); this.layoutStage();
-        this.flyEls = null;          // re-derive slide directions for the new width
-        this.scrollDirty = true;
-      });
-    };
-    window.addEventListener('resize', this.onResize);
-    this.tickClock = () => this.setState({
-      clock: new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour12: true })
-    });
-    this.tickClock();
-    this.clockInt = setInterval(() => { this.tickClock(); this.scrollDirty = true; }, 1000);   // re-assert scroll transforms after the clock re-render
-    // scroll-drawn route: measure the SVG path once; find each node's fraction along it
-    if (this.pathEl) {
-      this.pathLen = this.pathEl.getTotalLength();
-      this.pathEl.style.strokeDasharray = String(this.pathLen);
-      this.pathEl.style.strokeDashoffset = String(this.pathLen);
-      // Every node sits on a TURNING POINT of the curve — that is what lets the
-      // 30px label rule work (see README). A stop added between two of these
-      // lands where the curve runs flat and its label cannot clear the line;
-      // branch it off a node instead, as boas.lab does.
-      const pts = [[150,120],[820,340],[250,560],[830,1100],[270,1360],[800,1600],[300,1830],[900,1990],[830,740]];
-      // y-lookup table: inverts "document y → fraction along the path" so the
-      // drawn tip can be pinned to a fixed viewport height (y is monotonic here)
-      this.ys = [];
-      let ymax = -1e9;
-      for (let i = 0; i <= 400; i++) {
-        ymax = Math.max(ymax, this.pathEl.getPointAtLength(this.pathLen * i / 400).y);
-        this.ys.push(ymax);
-      }
-      this.fr = pts.map(([x, y]) => {
-        let best = 0, bd = Infinity;
-        for (let i = 0; i <= 400; i++) {
-          const t = i / 400, p = this.pathEl.getPointAtLength(this.pathLen * t);
-          const d = (p.x - x) ** 2 + (p.y - y) ** 2;
-          if (d < bd) { bd = d; best = t; }
-        }
-        return best;
-      });
-    }
-    if (this.globeEl) this.globeEl.addEventListener('pointerdown', e => { e.preventDefault(); this.globe && this.globe.startDrag(e.clientX, e.clientY); });
-    this.applyProps();
-    this.layoutStage();
-    // Space Grotesk / JetBrains Mono arrive after first paint, and the hero's
-    // fixed-height parts measure differently in the fallback faces — so the
-    // globe gets re-fitted once the real fonts are in.
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => { this.layoutHero(); this.scrollDirty = true; });
-    }
-    this.scrollDirty = true;
-    // one rAF loop drives cursor easing, globe frames, and scroll updates
-    const loop = (now) => {
-      this.dx += (this.mx - this.dx) * .4; this.dy += (this.my - this.dy) * .4;
-      this.rx += (this.mx - this.rx) * .16; this.ry += (this.my - this.ry) * .16;
-      this.gx += (this.mx - this.gx) * .07; this.gy += (this.my - this.gy) * .07;
-      // The ring scales DOWN to rest and up to 1 — never past it. will-change
-      // promotes it to its own compositor layer, which is rasterized once at
-      // its layout size and then stretched by the GPU; scaling a 32px raster
-      // up to 1.9 showed exactly that, a blown-up 32px bitmap with a soft
-      // edge and a chunky border. Rastering at full size and downscaling
-      // stays sharp at both ends for the same composited cost.
-      this.sc += ((this.hot ? this.ringHot : this.ringRest) - this.sc) * .2;
-      if (this.dotEl) this.dotEl.style.transform = `translate(${this.dx - 3}px,${this.dy - 3}px)`;
-      if (this.ringEl) {
-        const c = this.ringMax / 2;
-        this.ringEl.style.transform = `translate(${this.rx - c}px,${this.ry - c}px) scale(${this.sc})`;
-        this.ringEl.style.borderColor = this.hot ? 'rgba(var(--accent-rgb),.9)' : 'rgba(var(--ink-rgb),.5)';
-      }
-      if (this.glowEl) this.glowEl.style.transform = `translate(${this.gx - 260}px,${this.gy - 260}px)`;
-      if (this.globe) this.globe.frame();
-      // the mosaic's sweep + cursor light share this loop and the pointer
-      // position already tracked for the custom cursor
-      if (this.mosaicEl && this.mosaicEl.frame) this.mosaicEl.frame(this.mx, this.my, now || performance.now());
-      if (this.scrollDirty) { this.scrollDirty = false; this.updateScroll(); }
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-  componentDidUpdate() { this.applyProps(); }
-  /**
-   * Fit the hero to the viewport. The globe is the elastic part: everything
-   * else in the column (name, tagline, shell, socials, hints) has a size it
-   * needs, so we measure what that comes to with the globe collapsed and
-   * hand the globe whatever is left. That makes the hero fit at any zoom
-   * level and any window height, instead of relying on a guessed constant.
-   */
-  layoutHero() {
-    const hero = this.heroEl, cv = this.globeEl;
-    if (!hero || !cv || !this.globe) return;
-    const minH = hero.style.minHeight;
-    hero.style.minHeight = '0';           // the 100vh floor would hide the overflow
-    this.globe.setSize(120);              // collapse to the floor, not to zero,
-    const rest = hero.scrollHeight - 120; // then subtract it back out
-    hero.style.minHeight = minH;
-    const room = innerHeight - rest - 10;   // 10px so the shell border clears the fold
-    this.globe.setSize(Math.min(520, innerWidth * .86, room));
-  }
-  /**
-   * Between 1100 and 1260px the flight-path stage is scaled down whole
-   * rather than reflowed, so the composition holds. Its layout box keeps
-   * the unscaled 1200px width, so the height has to be corrected by hand or
-   * the section leaves a gap the size of the shrink.
-   */
-  layoutStage() {
-    const st = this.stageEl;
-    if (!st) return;
-    // Read the authored height once instead of hardcoding it — this used to
-    // carry its own copy of the number, which silently overrode the markup
-    // the moment the stage grew. Parsed from the inline style, NOT from
-    // getComputedStyle: below 1100px the stylesheet forces height:auto, so
-    // the computed value there is the content height, not the design height.
-    if (!this.stageH) {
-      const m = /height:\s*([\d.]+)px/.exec(st.getAttribute('style') || '');
-      this.stageH = m ? parseFloat(m[1]) : 0;
-    }
-    if (innerWidth <= 1100) { st.style.transform = ''; st.style.height = ''; return; }
-    const s = Math.min(1, (innerWidth - 32) / 1200);
-    st.style.transform = s < 1 ? `scale(${s})` : '';
-    st.style.height = Math.round(this.stageH * s) + 'px';
-  }
-  /**
-   * Click on any in-page anchor (status-bar nav, the globe's "open chapter"):
-   * cancel the browser's instant jump and fly there instead.
-   */
-  nav(e) {
-    const href = e.currentTarget && e.currentTarget.getAttribute('href');
-    if (!href || href[0] !== '#') return;
-    const el = document.querySelector(href);
-    if (!el) return;
-    e.preventDefault();
-    history.replaceState(null, '', href);   // URL stays honest, no jump
-    if (this.globe) this.globe.setFocus(null);   // the chapter HUD closes behind you
-    // [data-center] targets are single cards — land them mid-screen, where
-    // the eye already is. Section links park at the top, since a whole
-    // section centred just shows you its middle.
-    this.glideTo(el, e.currentTarget.hasAttribute('data-center'));
-  }
-  /**
-   * Ease the page to `el`, parking it clear of the fixed status bar.
-   * Duration scales with distance so a short hop isn't sluggish and a
-   * full-page flight isn't a blur. The route/card scroll animations run
-   * off the ordinary scroll event, so they play out during the flight.
-   */
-  glideTo(el, center) {
-    const OFFSET = 84;   // status bar + a little air above the target
-    const r = el.getBoundingClientRect();
-    // A [data-fly] card is mid-slide when you click, and it will have settled
-    // by the time we arrive — so aim at where it will BE, not where it is.
-    const f = this.flyEls && this.flyEls.find(x => x.el === el);
-    const top = r.top - (f ? f.ty : 0) + window.scrollY;
-    const shift = center ? Math.max(OFFSET, (innerHeight - r.height) / 2) : OFFSET;
-    this.glideToY(top - shift);
-  }
-  /** The easing itself, on a raw document Y. `cd ~` has no element to aim at. */
-  glideToY(y) {
-    const start = window.scrollY;
-    const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    const end = Math.max(0, Math.min(max, y));
-    const dist = end - start;
-    this.cancelGlide();
-    if (Math.abs(dist) < 2) return;
-    const dur = Math.min(1400, Math.max(420, Math.abs(dist) * .42));
-    const t0 = performance.now();
-    // Any real input hands control straight back — a page that keeps flying
-    // after you've grabbed the wheel is the worst version of this feature.
-    this.glideStop = () => this.cancelGlide();
-    this.glideBreak.forEach(t => window.addEventListener(t, this.glideStop, { passive: true }));
-    const step = now => {
-      const q = Math.min(1, (now - t0) / dur);
-      const k = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // ease-in-out cubic
-      window.scrollTo(0, start + dist * k);
-      if (q < 1) this.glideRaf = requestAnimationFrame(step);
-      else this.cancelGlide();
-    };
-    this.glideRaf = requestAnimationFrame(step);
-  }
-  cancelGlide() {
-    if (this.glideRaf) { cancelAnimationFrame(this.glideRaf); this.glideRaf = 0; }
-    if (this.glideStop) {
-      this.glideBreak.forEach(t => window.removeEventListener(t, this.glideStop));
-      this.glideStop = null;
-    }
-  }
-  /** Tweak props: customCursor / cursorGlow toggles. */
-  applyProps() {
-    this.wantCursor = this.props.customCursor ?? true;
-    this.wantGlow = this.props.cursorGlow ?? true;
-    this.syncPointer();
-  }
-  /**
-   * Show the pointer layers only while there is actually a pointer: a mouse
-   * always is one, a finger only while it is touching. cursor:none is left
-   * to fine pointers alone — on a hybrid it would hide a real mouse cursor,
-   * and on a phone there is nothing to hide.
-   */
-  syncPointer() {
-    const live = this.fine || this.touching;
-    const cur = this.wantCursor && live;
-    document.body.classList.toggle('jos-cursor', this.wantCursor && this.fine);
-    if (this.dotEl) this.dotEl.style.display = cur ? 'block' : 'none';
-    if (this.ringEl) this.ringEl.style.display = cur ? 'block' : 'none';
-    if (this.glowEl) this.glowEl.style.display = this.wantGlow && live ? 'block' : 'none';
-  }
-  componentWillUnmount() {
-    cancelAnimationFrame(this.raf); clearInterval(this.clockInt);
-    this.cancelGlide();
-    window.removeEventListener('pointermove', this.onMove);
-    window.removeEventListener('pointerdown', this.onDown);
-    window.removeEventListener('pointerup', this.onUp);
-    window.removeEventListener('pointercancel', this.onUp);
-    window.removeEventListener('keydown', this.onKey);
-    window.removeEventListener('scroll', this.onScroll);
-    window.removeEventListener('resize', this.onResize);
-    if (this.resizeRaf) cancelAnimationFrame(this.resizeRaf);
-    document.body.classList.remove('jos-cursor');
-  }
-  /** Run a shell command through js/terminal.js and append to the scrollback. */
-  runCmd(v) {
-    if (!this.term) return;   // module still loading (first ~100ms)
-    let resp = this.term.respond(v);
-    if (resp === this.term.CLEAR) { this.setState({ termLines: [] }); return; }
-    // GOTO is an action, not a reply: print a confirmation line, then fly
-    // there on the same easing the status-bar nav uses, so arriving by shell
-    // and arriving by click look identical.
-    let go = null;
-    if (resp.startsWith(this.term.GOTO)) {
-      const target = resp.slice(this.term.GOTO.length);
-      go = target === 'TOP' ? 'TOP' : document.querySelector(target);
-      resp = go ? `→ ${target === 'TOP' ? '~' : target}` : `no such section: ${target}`;
-    }
-    const lines = [...this.state.termLines,
-      { text: '$ ' + v, cls: 'jos-echo' },   // echo
-      { text: resp, cls: 'jos-out' }];        // reply
-    this.setState({ termLines: lines.slice(-6) });      // keep the shell short
-    if (!go) return;
-    // let the reply paint before the page starts moving under it
-    requestAnimationFrame(() => {
-      if (go === 'TOP') {
-        history.replaceState(null, '', location.pathname + location.search);
-        this.glideToY(0);
-      } else {
-        history.replaceState(null, '', '#' + go.id);
-        this.glideTo(go);
-      }
-    });
-  }
-  /** Draw the route to match scroll progress; move the traveler; light passed nodes. */
-  updateScroll() {
-    if (!this.storyEl || !this.pathEl || !this.pathLen) return;
-    const rect = this.storyEl.getBoundingClientRect();
-    const vh = window.innerHeight;
-    // pin the drawn tip to the middle of the viewport: find how far along the
-    // path the mid-screen line sits and light exactly that much
-    // The stage may be scaled (layoutStage) or the route hidden entirely
-    // (mobile column layout), so map viewport px into path units via the
-    // SVG's own rendered width rather than assuming 1:1.
-    const svgRect = this.pathEl.ownerSVGElement.getBoundingClientRect();
-    const drawn = svgRect.width > 0;
-    const scale = drawn ? svgRect.width / 1200 : 1;
-    const yT = (vh * .5 - svgRect.top) / scale;   // viewport middle in path coordinates
-    let p;
-    const ys = this.ys, N = ys.length - 1;
-    if (yT <= ys[0]) p = 0;
-    else if (yT >= ys[N]) p = 1;
-    else {
-      let lo = 0, hi = N;
-      while (hi - lo > 1) { const m = (lo + hi) >> 1; ys[m] <= yT ? lo = m : hi = m; }
-      p = (lo + (yT - ys[lo]) / (ys[hi] - ys[lo] || 1)) / N;
-    }
-    if (!drawn) p = 1;   // no route on screen: leave every node lit, skip the draw
-    this.pathEl.style.strokeDashoffset = String(this.pathLen * (1 - p));
-    if (drawn && this.travelerEl) {
-      const pt = this.pathEl.getPointAtLength(this.pathLen * p);
-      this.travelerEl.setAttribute('transform', `translate(${pt.x},${pt.y})`);
-    }
-    this.nodes.forEach((n, i) => {
-      if (!n || !this.fr) return;
-      const lit = p >= this.fr[i] - .004;
-      n.style.fill = lit ? 'var(--accent)' : 'var(--node)';
-      n.style.stroke = lit ? 'var(--accent)' : 'rgba(var(--hair-rgb),.3)';
-    });
-    // scroll reveal v2: [data-fly] elements slide in from their own side of the
-    // page (left-half from the left, right-half from the right; near-centered
-    // ones alternate), easing into place by mid-viewport.
-    // data-fly = speed multiplier · data-fly-rot = preserved authored rotation
-    if (!this.flyEls) {
-      const mid = window.innerWidth / 2;
-      this.flyEls = Array.from(document.querySelectorAll('[data-fly]')).map((el, i) => {
-        const er = el.getBoundingClientRect();          // pre-transform: built before any offsets
-        const off = er.left + er.width / 2 - mid;
-        const sign = Math.abs(off) < 60 ? (i % 2 ? 1 : -1) : (off < 0 ? -1 : 1);
-        return { el, sign, tx: 0, ty: 0,
-          sp: parseFloat(el.getAttribute('data-fly')) || 1,
-          rot: el.getAttribute('data-fly-rot') || '' };
-      });
-    }
-    const maxScroll = document.documentElement.scrollHeight - vh;
-    const atEnd = maxScroll - scrollY < 40;   // force-settle at the very bottom
-    // A 170px sideways entry needs a page wide enough to have sides. In the
-    // mobile column every card is full-bleed, so it would only shove content
-    // past the edge — there, the reveal is a short lift instead.
-    const narrow = innerWidth <= 1100;
-    const dx = narrow ? 0 : 170;
-    const dy = narrow ? 16 : 28;
-    this.flyEls.forEach(f => {
-      const base = f.el.getBoundingClientRect().top - f.ty;   // untranslated position
-      // starts entering at the fold, fully settled by ~57% viewport height
-      const q = atEnd ? 1 : Math.min(1, Math.max(0, (vh * .95 - base) / (vh * .38)));
-      const e = 1 - Math.pow(1 - q, 3);   // ease-out: fast entry, smooth landing
-      f.tx = (1 - e) * dx * f.sign * f.sp;
-      f.ty = (1 - e) * dy * f.sp;
-      f.el.style.transform = `translate(${f.tx}px,${f.ty}px)${f.rot}`;
-      // fade in while travelling; clear when settled so hover styles take over
-      f.el.style.opacity = q >= 1 ? '' : String(.04 + .96 * q);
-    });
-  }
-}
-</script>
+<script type="module" src="./js/page.js"></script>
 </body>
 </html>
